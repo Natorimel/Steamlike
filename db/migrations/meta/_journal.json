@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795419731122,
+      "tag": "0000_create_tasks_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795422380965,
+      "tag": "0001_fair_blob",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795422455970,
+      "tag": "0002_redundant_vulcan",
+      "breakpoints": true
+    }
+  ]
+}
