@@ -1,7 +1,10 @@
+// AJOUT : utilisé par path.join() pour localiser les vues et les partials Handlebars.
+const path = require("node:path");
+// ----
 const express = require("express");
 const bodyParser = require("body-parser");
 const db = require("./db");
-const { tasksTable } = require("./db/schema");
+const { GameTable } = require("./db/schema");
 
 const app = express();
 const PORT = 3000;
@@ -18,8 +21,8 @@ hbs.registerPartials(path.join(__dirname, "views", "partials")); // On définit 
 app.use(bodyParser.urlencoded({ extended: true }));
 
 app.get("/", async (req, res) => {
-    const tasks = await db.select().from(GameTable);
-    res.json(tasks);
+    const games = await db.select().from(GameTable);    // RENAME : tasks --> games
+    res.render("home", { games });;
 });
 
 app.post("/game", async (req, res) => {

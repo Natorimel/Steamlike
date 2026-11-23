@@ -1,4 +1,11 @@
 <h1>Bienvenue sur notre site</h1>
 <div>
-    <a href="game" >Voir les films</a>
+    <a href="game" >Voir les jeux</a>
 </div>
+{{#each games}}
+    <div>
+        <h2>{{this.title}}</h2>
+        <p>{{this.description}}</p>
+        <p>Prix : {{this.price}}</p>
+    </div>
+{{/each}}
