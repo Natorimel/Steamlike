@@ -2,6 +2,12 @@
 
 Bibliothèque de jeu permet de rechercher des jeux de visualiser leur date de sortie, genre et studio.
 
+## Membres
+
+LAMBONI NALEDI Mathis
+NICOLAS ROBERT Soélie
+CHAMBRE LAVERGNE Quentin
+
 ## Stack technique
 
 Nodejs, Express, MySQL et Vitejs.
@@ -22,7 +28,7 @@ cd <dossier>
 # démarrage
 ```
 
-URL de l'application une fois lancée : http://localhost:XXXX
+URL de l'application une fois lancée : http://localhost:3000
 
 ## Comptes de test
 
