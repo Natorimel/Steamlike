@@ -35,4 +35,9 @@ const TagTable = sqliteTable("tag", {
     description: text("description").notNull(),
 });
 
-module.exports = { GameTable, StudioTable, PublisherTable, TagTable };
+const GameTagTable = sqliteTable("game_tag", {
+    game_id: integer("game_id").references(() => GameTable.games_id).notNull(),
+    tag_id: integer("tag_id").references(() => TagTable.tag_id).notNull(),
+});
+
+module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable };

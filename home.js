@@ -5,7 +5,7 @@ const { eq } = require("drizzle-orm");
 const express = require("express");
 const bodyParser = require("body-parser");
 const db = require("./db");
-const { GameTable, StudioTable, PublisherTable, TagTable } = require("./db/schema"); // AJOUT : importation des tables de la base de données
+const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable} = require("./db/schema"); // AJOUT : importation des tables de la base de données
 
 const app = express();
 const PORT = 3000;
@@ -65,18 +65,20 @@ app.get("/games/:id", async (req, res) =>
                                             release: GameTable.release,
                                             studio: StudioTable.name,
                                             publisher: PublisherTable.name,
-                                            tag: TagTable.name
                                         })
                                 .from(GameTable)
                                 .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
                                 .leftJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
-                                .leftJoin(TagTable, eq(GameTable.tag_1, TagTable.tag_id))
                                 .where(eq(GameTable.games_id, Number(gameId)));
         if (game) 
         {
+            const tags = await db.select({ name: TagTable.name })
+                                    .from(GameTagTable)
+                                    .innerJoin(TagTable, eq(GameTagTable.tag_id, TagTable.tag_id))
+                                    .where(eq(GameTagTable.game_id, Number(gameId)));
             // Pour avoir le bonne affichage des dates
             game.release = game.release.toLocaleDateString("fr-FR", { timeZone: "UTC"});
-            res.render("game/gameDetails", { game });
+            res.render("game/gameDetails", { game, tags });
         }
         else
         {
