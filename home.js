@@ -1,12 +1,14 @@
 const express = require("express");
 const bodyParser = require("body-parser");
 const db = require("./db");
-const { tasksTable } = require("./db/schema");
+const { GameTable } = require("./db/schema");
 
 const app = express();
 const PORT = 3000;
 
 const hbs = require("hbs");
+const path = require('path');
+
 
 //test
 // Configuration de Handlebars pour Express
