@@ -8,6 +8,7 @@ const PORT = 3000;
 
 const hbs = require("hbs");
 
+//test
 // Configuration de Handlebars pour Express
 app.set("view engine", "hbs"); // On définit le moteur de template que Express va utiliser
 app.set("views", path.join(__dirname, "views")); // On définit le dossier des vues (dans lequel se trouvent les fichiers .hbs)
