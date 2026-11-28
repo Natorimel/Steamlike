@@ -23,9 +23,15 @@ hbs.registerPartials(path.join(__dirname, "views", "partials")); // On définit 
 // Cela permet de récupérer les données envoyées via des formulaires et les rendre disponibles dans req.body.
 app.use(bodyParser.urlencoded({ extended: true }));
 
+
+// Routes
 app.get("/", async (req, res) => {
     const games = await db.select().from(GameTable);    // RENAME : tasks --> games
     res.render("home", { games });;
+});
+
+app.get("/account", (req, res) => {
+    res.render("account");
 });
 
 app.post("/game", async (req, res) => {
