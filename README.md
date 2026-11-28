@@ -31,8 +31,7 @@ Nodejs, Express, MySQL
 
 ## Lancement
 
-Linux : init.sh
-Window : init.bash
+init.sh
 
 URL de l'application une fois lancée : http://localhost:3000
 

@@ -8,6 +8,8 @@ const db = require("./db");
 const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable} = require("./db/schema"); // AJOUT : importation des tables de la base de données
 
 const app = express();
+app.use(express.static(path.join(__dirname, "views")));
+
 const PORT = 3000;
 
 const hbs = require("hbs");
@@ -44,7 +46,7 @@ app.get("/games", async (req, res) =>
         const games = await db.select().from(GameTable); 
         if (!games || games.length === 0)
         {
-            return res.status(404).json({ error: "No games found" });
+            return res.render("game/list", { games: [] }) // pour ne pas avoir une erreur 404 bloquante
         }
         res.render("game/list", { games });
     }
@@ -82,7 +84,7 @@ app.get("/games/:id", async (req, res) =>
         }
         else
         {
-            return res.status(404).json({ error: "Game not found" });
+           return res.render("game/list", { games: [] }); // Pour ne pas avoir une erreur si il n'y a pas de jeu
         }
     }
     catch (error)
