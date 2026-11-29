@@ -3,7 +3,7 @@
 <div>
     <p>Sortie le {{game.release}}</p>
     {{!-- Si les information son présente on les affiche --}}
-    {{#if game.studio}}<p>Studio : {{game.studio}}</p>{{/if}}
+    {{#if game.studio}}<a href="/studios/{{game.studio.id}}"><p>Studio : {{game.studio.name}}</p></a>{{/if}}
     {{#if game.publisher}}<p>Éditeur : {{game.publisher}}</p>{{/if}}
     {{#if tags}}
         <p>Genres :</p>

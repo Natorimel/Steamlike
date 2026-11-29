@@ -1,0 +1,20 @@
+<h1>{{studio.name}}</h1>
+
+<div>
+    {{!-- Si les information sont présente on les affiche --}}
+    <p>Nom : {{studio.name}}</p>
+    <p>description : {{studio.description}}</p>
+    {{#if studio.country}}<p>Pays : {{studio.country}}</p>{{/if}}
+    {{#if games}}
+        <p>Games made :</p>
+        <ul>
+            {{#each games}}
+                <a href="/games/{{this.games_id}}"><li>{{this.title}}</li></a>
+            {{/each}}
+        </ul>
+    {{/if}}
+</div>
+
+<a href="/games">Retour à la liste de jeux</a>
+<br>
+<a href="/studios">Retour à la liste de studio</a>

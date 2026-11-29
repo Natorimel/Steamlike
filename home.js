@@ -63,7 +63,7 @@ app.get("/games/:id", async (req, res) =>
         const [game] = await db.select({
                                             title: GameTable.title,
                                             release: GameTable.release,
-                                            studio: StudioTable.name,
+                                            studio: {id: StudioTable.studio_id, name: StudioTable.name},
                                             publisher: PublisherTable.name,
                                         })
                                 .from(GameTable)
@@ -79,6 +79,56 @@ app.get("/games/:id", async (req, res) =>
             // Pour avoir le bonne affichage des dates
             game.release = game.release.toLocaleDateString("fr-FR", { timeZone: "UTC"});
             res.render("game/gameDetails", { game, tags });
+        }
+        else
+        {
+            return res.status(404).json({ error: "Game not found" });
+        }
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve game details" });
+    }
+});
+// AJOUT : route pour afficher la liste des studios
+app.get("/studios", async (req, res) =>
+{
+    try
+    {
+        const studios = await db.select().from(StudioTable); 
+        if (!studios || studios.length === 0)
+        {
+            return res.status(404).json({ error: "No studio found" });
+        }
+        res.render("studio/list", { studios });
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve studios" });
+    }
+});
+// AJOUT : route pour afficher les détails d'un studio
+app.get("/studios/:id", async (req, res) => 
+{
+    const studioId = req.params.id;
+    try 
+    {
+        const [studio] = await db.select({
+                                            name: StudioTable.name,
+                                            description: StudioTable.description,
+                                            country: StudioTable.country,
+                                        })
+                                .from(StudioTable)
+                                .where(eq(StudioTable.studio_id, Number(studioId)));
+        if (studio) 
+        {
+            const games = await db.select({ games_id: GameTable.games_id, title: GameTable.title })
+                                    .from(GameTable)
+                                    .where(eq(GameTable.studio, Number(studioId)));
+            // Pour avoir le bonne affichage des dates
+            res.render("studio/studioDetails", { studio, games });
         }
         else
         {

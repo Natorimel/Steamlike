@@ -23,6 +23,7 @@ CREATE TABLE `__new_games` (
 	FOREIGN KEY (`publisher_id`) REFERENCES `publisher`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`tag_id`) REFERENCES `tag`(`id`) ON UPDATE no action ON DELETE no action
 );
+
 --> statement-breakpoint
 INSERT INTO `__new_games`("id", "title", "release", "studio_id", "publisher_id", "tag_id") SELECT "id", "title", "release", "studio_id", "publisher_id", "tag_id" FROM `games`;--> statement-breakpoint
 DROP TABLE `games`;--> statement-breakpoint
