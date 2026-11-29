@@ -1,0 +1,18 @@
+<h1>{{game.title}}</h1>
+
+<div>
+    <p>Sortie le {{game.release}}</p>
+    {{!-- Si les information son présente on les affiche --}}
+    {{#if game.studio}}<p>Studio : {{game.studio}}</p>{{/if}}
+    {{#if game.publisher}}<p>Éditeur : {{game.publisher}}</p>{{/if}}
+    {{#if tags}}
+        <p>Genres :</p>
+        <ul>
+            {{#each tags}}
+                <li>{{this.name}}</li>
+            {{/each}}
+        </ul>
+    {{/if}}
+</div>
+
+<a href="/games">Retour à la liste</a>

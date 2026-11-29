@@ -1,16 +1,17 @@
+// AJOUT : utilisé par path.join() pour localiser les vues et les partials Handlebars.
+const path = require("node:path");
+const { eq } = require("drizzle-orm");
+// ----
 const express = require("express");
 const bodyParser = require("body-parser");
 const db = require("./db");
-const { GameTable } = require("./db/schema");
+const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable} = require("./db/schema"); // AJOUT : importation des tables de la base de données
 
 const app = express();
 const PORT = 3000;
 
 const hbs = require("hbs");
-const path = require('path');
 
-
-//test
 // Configuration de Handlebars pour Express
 app.set("view engine", "hbs"); // On définit le moteur de template que Express va utiliser
 app.set("views", path.join(__dirname, "views")); // On définit le dossier des vues (dans lequel se trouvent les fichiers .hbs)
@@ -21,21 +22,75 @@ hbs.registerPartials(path.join(__dirname, "views", "partials")); // On définit 
 app.use(bodyParser.urlencoded({ extended: true }));
 
 app.get("/", async (req, res) => {
-    const tasks = await db.select().from(GameTable);
-    res.json(tasks);
+    const games = await db.select().from(GameTable);    // RENAME : tasks --> games
+    res.render("home", { games });;
 });
 
 app.post("/game", async (req, res) => {
     const { title } = req.body;
     try {
         await db.insert(StudioTable).values({ title }); // Ici on ne stock pas le retour de la requête, mais on attend quand même son exécution
-        res.status(201).redirect("/tasks"); // On redirige vers la page des tâches
+        res.status(201).redirect("/games"); // On redirige vers la page des jeux
     } catch (error) {
         console.error(error);
-        res.status(400).json({ error: "Task creation failed" });
+        res.status(400).json({ error: "Game creation failed" });
     }
 });
-
+// AJOUT : route pour afficher la liste des jeux
+app.get("/games", async (req, res) =>
+{
+    try
+    {
+        const games = await db.select().from(GameTable); 
+        if (!games || games.length === 0)
+        {
+            return res.status(404).json({ error: "No games found" });
+        }
+        res.render("game/list", { games });
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve games" });
+    }
+});
+// AJOUT : route pour afficher les détails d'un jeu spécifique
+app.get("/games/:id", async (req, res) => 
+{
+    const gameId = req.params.id;
+    try 
+    {
+        const [game] = await db.select({
+                                            title: GameTable.title,
+                                            release: GameTable.release,
+                                            studio: StudioTable.name,
+                                            publisher: PublisherTable.name,
+                                        })
+                                .from(GameTable)
+                                .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
+                                .leftJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
+                                .where(eq(GameTable.games_id, Number(gameId)));
+        if (game) 
+        {
+            const tags = await db.select({ name: TagTable.name })
+                                    .from(GameTagTable)
+                                    .innerJoin(TagTable, eq(GameTagTable.tag_id, TagTable.tag_id))
+                                    .where(eq(GameTagTable.game_id, Number(gameId)));
+            // Pour avoir le bonne affichage des dates
+            game.release = game.release.toLocaleDateString("fr-FR", { timeZone: "UTC"});
+            res.render("game/gameDetails", { game, tags });
+        }
+        else
+        {
+            return res.status(404).json({ error: "Game not found" });
+        }
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve game details" });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
