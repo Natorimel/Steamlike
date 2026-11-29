@@ -40,4 +40,14 @@ const GameTagTable = sqliteTable("game_tag", {
     tag_id: integer("tag_id").references(() => TagTable.tag_id).notNull(),
 });
 
-module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable };
+const UserTable = sqliteTable("users", {
+    user_id: integer("id").primaryKey({ autoIncrement: true }),
+    username: text("username").notNull(),
+    email: text("email").notNull().unique(),
+    password: text("password").notNull(), // MPD crypté en sha256
+    studio: integer("studio_id").references(() => StudioTable.studio_id), // Si c'est un studio
+});
+
+
+
+module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable };

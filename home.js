@@ -44,6 +44,7 @@ app.post("/game", async (req, res) => {
         res.status(400).json({ error: "Game creation failed" });
     }
 });
+
 // AJOUT : route pour afficher la liste des jeux
 app.get("/games", async (req, res) =>
 {
@@ -62,6 +63,7 @@ app.get("/games", async (req, res) =>
         res.status(500).json({ error: "Failed to retrieve games" });
     }
 });
+
 // AJOUT : route pour afficher les détails d'un jeu spécifique
 app.get("/games/:id", async (req, res) => 
 {
