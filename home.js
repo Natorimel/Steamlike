@@ -1,6 +1,6 @@
 // AJOUT : utilisé par path.join() pour localiser les vues et les partials Handlebars.
 const path = require("node:path");
-const { eq } = require("drizzle-orm");
+const { eq, inArray } = require("drizzle-orm");
 // ----
 const express = require("express");
 const bodyParser = require("body-parser");
@@ -27,13 +27,73 @@ app.get("/", async (req, res) => {
 });
 
 app.post("/game", async (req, res) => {
-    const { title } = req.body;
-    try {
-        await db.insert(StudioTable).values({ title }); // Ici on ne stock pas le retour de la requête, mais on attend quand même son exécution
-        res.status(201).redirect("/games"); // On redirige vers la page des jeux
-    } catch (error) {
+    const { title, release, studio, tags } = req.body ?? {}; //Cette ligne récupère quatre champs du formulaire et crée une variable pour chacun et utilise un objet vide si req.body et null
+
+    const gameTitle = typeof title === "string" ? title.trim() : "";
+    const releaseDate = new Date(release);
+    const studioId = Number(studio);
+    const tagIds = [...new Set([tags ?? []].flat().map(Number))]; 
+
+    // Vérifions si c'est une date valide
+    const validRelease = typeof release === "string" && /^\d{4}-\d{2}-\d{2}$/.test(release) &&
+                                            !Number.isNaN(releaseDate.getTime()) &&
+                                            releaseDate.toISOString().slice(0, 10) === release;
+
+    const validId = (id) => Number.isSafeInteger(id) && id > 0;
+
+    // On vérifie si les données sont présentes
+    if (!gameTitle || !validRelease || !validId(studioId) || !tagIds.every(validId)) 
+    {
+        return res.status(400).send("Please check the title, release date, studio, and genres.");
+    }
+
+    try 
+    {
+        const gameId = await db.transaction(async (tx) => {
+            const [selectedStudio] = await tx.select({ id: StudioTable.studio_id })
+                                              .from(StudioTable)
+                                              .where(eq(StudioTable.studio_id, studioId));
+
+            if (!selectedStudio) 
+            {
+                return null;
+            }
+
+            if (tagIds.length > 0) 
+            {
+                const selectedTags = await tx.select({ id: TagTable.tag_id })
+                                             .from(TagTable)
+                                             .where(inArray(TagTable.tag_id, tagIds));
+
+                if (selectedTags.length !== tagIds.length) 
+                {
+                    return null;
+                }
+            }
+
+            const [game] = await tx.insert(GameTable)
+                                    .values({title: gameTitle, release: releaseDate, studio: studioId})
+                                    .returning({ id: GameTable.games_id });
+
+            if (tagIds.length > 0) 
+            {
+                await tx.insert(GameTagTable).values(tagIds.map((tagId) => ({ game_id: game.id, tag_id: tagId })));
+            }
+
+            return game.id;
+        });
+
+        if (gameId === null) 
+        {
+            return res.status(400).send("The selected studio or one of the selected genres could not be found.");
+        }
+
+        return res.redirect(303, `/games/${gameId}`);
+    } 
+    catch (error) 
+    {
         console.error(error);
-        res.status(400).json({ error: "Game creation failed" });
+        return res.status(500).send("IUnable to save the game.");
     }
 });
 // AJOUT : route pour afficher la liste des jeux
@@ -52,6 +112,21 @@ app.get("/games", async (req, res) =>
     {
         console.error(error);
         res.status(500).json({ error: "Failed to retrieve games" });
+    }
+});
+// Création d'un jeu
+app.get("/games/new", async (req, res) =>
+{
+    try
+    {
+        const studios = await db.select().from(StudioTable);
+        const tags = await db.select().from(TagTable);
+        res.render("game/new", {studios, tags});
+    }
+    catch(error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to display the form"})
     }
 });
 // AJOUT : route pour afficher les détails d'un jeu spécifique
@@ -141,6 +216,7 @@ app.get("/studios/:id", async (req, res) =>
         res.status(500).json({ error: "Failed to retrieve game details" });
     }
 });
+
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });

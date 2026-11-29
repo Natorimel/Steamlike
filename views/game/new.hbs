@@ -1,0 +1,33 @@
+<h1> Nouveau jeu</h1>
+
+<form action="/game" method="post">
+    {{!-- TITRE DU JEU --}}
+    <label for="tilte">Titre du jeu :</label>
+    <input type="text" id="tilte" name="title" required>
+    <br>
+    {{!-- DATE DE SORTIE --}}
+    <label for="release">Date de sortie :</label>
+    <input type="date" id="release" name="release" required>
+    <br>
+    {{!-- STUDIO --}}
+    <label for="studio">Studio</label>
+    <select id="studio" name="studio" required>
+        <option value="">Choisir un studio</option>
+        {{#each studios}}
+            <option value="{{studio_id}}">{{name}}</option>
+        {{/each}}
+    </select>
+    <br>
+    {{!-- LES TAGS --}}
+    <fieldset>
+        <legend>Genres</legend>
+        {{#each tags}}
+            <label>
+                <input type="checkbox" name="tags" value="{{tag_id}}">
+                {{name}}
+            </label>
+        {{/each}}
+    </fieldset>
+    <br>
+    <button type="submit">Ajouter le jeu</button>
+</form>
