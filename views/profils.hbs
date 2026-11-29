@@ -1,0 +1,46 @@
+<div class="profil">
+    <section class="profil-card">
+        <h1>{{profile.username}}</h1>
+        <p class="muted">{{profile.email}}</p>
+
+        {{#if profile.studioId}}
+            <span class="badge">Studio</span>
+        {{else}}
+            <span class="badge">Joueur</span>
+        {{/if}}
+    </section>
+
+    {{#if profile.studioId}}
+        <section class="profil-card">
+            <h2>{{profile.studioName}}</h2>
+            {{#if profile.studioCountry}}
+                <p class="muted">{{profile.studioCountry}}</p>
+            {{/if}}
+            <p>{{profile.studioDescription}}</p>
+        </section>
+
+        <section class="profil-card">
+            <h2>Mes jeux</h2>
+            {{#if games.length}}
+                <ul>
+                    {{#each games}}
+                        <li><a href="/games/{{games_id}}">{{title}}</a></li>
+                    {{/each}}
+                </ul>
+            {{else}}
+                <p class="muted">Aucun jeu publié pour le moment.</p>
+            {{/if}}
+            <p><a href="/games/new">+ Ajouter un jeu</a></p>
+        </section>
+    {{else}}
+        <section class="profil-card">
+            <h2>Bienvenue</h2>
+            <p>Parcours le catalogue pour découvrir des jeux.</p>
+            <p><a href="/games">Voir les jeux</a></p>
+        </section>
+    {{/if}}
+
+    <form action="/deconnexion" method="post">
+        <button type="submit">Se déconnecter</button>
+    </form>
+</div>
