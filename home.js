@@ -226,6 +226,7 @@ app.post("/connexion", async (req, res) => {
             id: user.user_id,
             username: user.username,
             studio: user.studio,   // null si ce n'est pas un studio
+            isAdmin: user.role === "admin",
         };
         res.redirect("/profils");
     } catch (error) {
@@ -305,14 +306,20 @@ app.get("/studios/:id", async (req, res) => {
 
 app.get("/admin/users", requireLogin, requireAdmin, async(req,res) =>
 {
-    canChangeRole: user.id !== currentUserId
     const users = await db.select({id: UserTable.user_id,
                                    username: UserTable.username,
                                    email: UserTable.email,
                                    role: UserTable.role
                                 }).from(UserTable);
+    
+    const currentUserId = req.session.user.id;
+    const userRows = users.map((user) => (
+    {
+        ...user,
+        canChangeRole: user.id !== currentUserId
+    }));
 
-    return res.render("admin/users", { users });
+    return res.render("admin/users", { users : userRows});
 })
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);

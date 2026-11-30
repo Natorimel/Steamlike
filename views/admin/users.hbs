@@ -2,23 +2,30 @@
 
 <ul>
     {{#each users}}
-        <li>{{username}} — {{email}} — {{role}}</li>
-        <form method="post" action="/admin/users/{{id}}/role">
-            <label for="role-{{id}}">Nouveau rôle</label>
-            <select id="role-{{id}}" name="role" required>
-                <option value="">Choisir un rôle</option>
-                <option value="user">Utilisateur</option>
-                <option value="editeur">Editeur</option>
-                {{#}}
-                <option value="admin">Administrateur</option>
-            </select>
-            <button type="submit">Modifier le rôle</button>
-        </form>
+        <li>
+            <p>{{username}} — {{email}} — {{role}}</p>
 
-        <form method="post" action="/admin/users/{{id}}/delete"
-            onsubmit="return confirm('Supprimer ce compte ?')">
-            <button type="submit">Supprimer</button>
-        </form>
+            {{#if canChangeRole}}
+                <form method="post" action="/admin/users/{{id}}/role">
+                    <label for="role-{{id}}">Nouveau rôle</label>
+                    <select id="role-{{id}}" name="role" required>
+                        <option value="">Choisir un rôle</option>
+                        <option value="user">Utilisateur</option>
+                        <option value="editeur">Éditeur</option>
+                        <option value="admin">Administrateur</option>
+                    </select>
+                    <button type="submit">Modifier le rôle</button>
+                </form>
+                
+                <form method="post" action="/admin/users/{{id}}/delete"
+                    onsubmit="return confirm('Supprimer ce compte ?')">
+                    <button type="submit">Supprimer</button>
+                </form>
+            {{else}}
+                <span>Votre compte</span>
+            {{/if}}
+
+        </li>
     {{else}}
         <li>Aucun compte.</li>
     {{/each}}

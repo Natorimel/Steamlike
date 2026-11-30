@@ -19,7 +19,9 @@
                     <li><a href="/profils#mes-jeux">Mes jeux</a></li>
                     <li><a href="/games/new">Ajouter un jeu</a></li>
                 {{/if}}
-
+                {{#if user.isAdmin}}
+                    <li> <a href="/admin/users">Gestion Utilisateur</a></li>
+                {{/if}}
                 {{#if user}}
                     <li><a href="/profils">Mon profil</a></li>
                 {{else}}
