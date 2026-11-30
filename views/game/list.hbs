@@ -1,5 +1,12 @@
 <h1>Liste des jeux</h1>
 
+<ul>
+    {{#each games}}
+        <li>
+            <a href="/games/{{games_id}}">{{title}}</a>
+        </li>
+    {{/each}}
+</ul>
 {{#if games.length}}
     <ul>
         {{#each games}}
