@@ -29,6 +29,13 @@
       "when": 1795433145940,
       "tag": "0003_wealthy_tomas",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795884354434,
+      "tag": "0004_solid_ultimatum",
+      "breakpoints": true
     }
   ]
 }

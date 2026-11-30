@@ -1,13 +1,19 @@
 // AJOUT : utilisé par path.join() pour localiser les vues et les partials Handlebars.
 const path = require("node:path");
-const { eq, inArray } = require("drizzle-orm");
-// ----
+const { eq } = require("drizzle-orm");
+
+// App
+
 const express = require("express");
 const bodyParser = require("body-parser");
+const bcrypt = require("bcryptjs");
+const session = require("express-session");
 const db = require("./db");
-const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable} = require("./db/schema"); // AJOUT : importation des tables de la base de données
+const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable } = require("./db/schema"); // AJOUT : importation des tables de la base de données
 
 const app = express();
+app.use(express.static(path.join(__dirname, "views")));
+
 const PORT = 3000;
 
 const hbs = require("hbs");
@@ -21,81 +27,39 @@ hbs.registerPartials(path.join(__dirname, "views", "partials")); // On définit 
 // Cela permet de récupérer les données envoyées via des formulaires et les rendre disponibles dans req.body.
 app.use(bodyParser.urlencoded({ extended: true }));
 
+app.use(session({
+    secret: process.env.SESSION_SECRET || "change-moi-en-dev",
+    resave: false,
+    saveUninitialized: false,
+}));
+
+app.use((req, res, next) => {
+    res.locals.user = req.session.user;
+    next();
+});
+
+
+// Routes
 app.get("/", async (req, res) => {
     const games = await db.select().from(GameTable);    // RENAME : tasks --> games
     res.render("home", { games });;
 });
 
+app.get("/account", (req, res) => {
+    res.render("account");
+});
+
 app.post("/game", async (req, res) => {
-    const { title, release, studio, tags } = req.body ?? {}; //Cette ligne récupère quatre champs du formulaire et crée une variable pour chacun et utilise un objet vide si req.body et null
-
-    const gameTitle = typeof title === "string" ? title.trim() : "";
-    const releaseDate = new Date(release);
-    const studioId = Number(studio);
-    const tagIds = [...new Set([tags ?? []].flat().map(Number))]; 
-
-    // Vérifions si c'est une date valide
-    const validRelease = typeof release === "string" && /^\d{4}-\d{2}-\d{2}$/.test(release) &&
-                                            !Number.isNaN(releaseDate.getTime()) &&
-                                            releaseDate.toISOString().slice(0, 10) === release;
-
-    const validId = (id) => Number.isSafeInteger(id) && id > 0;
-
-    // On vérifie si les données sont présentes
-    if (!gameTitle || !validRelease || !validId(studioId) || !tagIds.every(validId)) 
-    {
-        return res.status(400).send("Please check the title, release date, studio, and genres.");
-    }
-
-    try 
-    {
-        const gameId = await db.transaction(async (tx) => {
-            const [selectedStudio] = await tx.select({ id: StudioTable.studio_id })
-                                              .from(StudioTable)
-                                              .where(eq(StudioTable.studio_id, studioId));
-
-            if (!selectedStudio) 
-            {
-                return null;
-            }
-
-            if (tagIds.length > 0) 
-            {
-                const selectedTags = await tx.select({ id: TagTable.tag_id })
-                                             .from(TagTable)
-                                             .where(inArray(TagTable.tag_id, tagIds));
-
-                if (selectedTags.length !== tagIds.length) 
-                {
-                    return null;
-                }
-            }
-
-            const [game] = await tx.insert(GameTable)
-                                    .values({title: gameTitle, release: releaseDate, studio: studioId})
-                                    .returning({ id: GameTable.games_id });
-
-            if (tagIds.length > 0) 
-            {
-                await tx.insert(GameTagTable).values(tagIds.map((tagId) => ({ game_id: game.id, tag_id: tagId })));
-            }
-
-            return game.id;
-        });
-
-        if (gameId === null) 
-        {
-            return res.status(400).send("The selected studio or one of the selected genres could not be found.");
-        }
-
-        return res.redirect(303, `/games/${gameId}`);
-    } 
-    catch (error) 
-    {
+    const { title } = req.body;
+    try {
+        await db.insert(StudioTable).values({ title }); // Ici on ne stock pas le retour de la requête, mais on attend quand même son exécution
+        res.status(201).redirect("/games"); // On redirige vers la page des jeux
+    } catch (error) {
         console.error(error);
-        return res.status(500).send("IUnable to save the game.");
+        res.status(400).json({ error: "Game creation failed" });
     }
 });
+
 // AJOUT : route pour afficher la liste des jeux
 app.get("/games", async (req, res) =>
 {
@@ -104,7 +68,7 @@ app.get("/games", async (req, res) =>
         const games = await db.select().from(GameTable); 
         if (!games || games.length === 0)
         {
-            return res.status(404).json({ error: "No games found" });
+            return res.render("game/list", { games: [] }) // pour ne pas avoir une erreur 404 bloquante
         }
         res.render("game/list", { games });
     }
@@ -114,21 +78,7 @@ app.get("/games", async (req, res) =>
         res.status(500).json({ error: "Failed to retrieve games" });
     }
 });
-// Création d'un jeu
-app.get("/games/new", async (req, res) =>
-{
-    try
-    {
-        const studios = await db.select().from(StudioTable);
-        const tags = await db.select().from(TagTable);
-        res.render("game/new", {studios, tags});
-    }
-    catch(error)
-    {
-        console.error(error);
-        res.status(500).json({ error: "Failed to display the form"})
-    }
-});
+
 // AJOUT : route pour afficher les détails d'un jeu spécifique
 app.get("/games/:id", async (req, res) => 
 {
@@ -138,7 +88,7 @@ app.get("/games/:id", async (req, res) =>
         const [game] = await db.select({
                                             title: GameTable.title,
                                             release: GameTable.release,
-                                            studio: {id: StudioTable.studio_id, name: StudioTable.name},
+                                            studio: StudioTable.name,
                                             publisher: PublisherTable.name,
                                         })
                                 .from(GameTable)
@@ -157,57 +107,7 @@ app.get("/games/:id", async (req, res) =>
         }
         else
         {
-            return res.status(404).json({ error: "Game not found" });
-        }
-    }
-    catch (error)
-    {
-        console.error(error);
-        res.status(500).json({ error: "Failed to retrieve game details" });
-    }
-});
-// AJOUT : route pour afficher la liste des studios
-app.get("/studios", async (req, res) =>
-{
-    try
-    {
-        const studios = await db.select().from(StudioTable); 
-        if (!studios || studios.length === 0)
-        {
-            return res.status(404).json({ error: "No studio found" });
-        }
-        res.render("studio/list", { studios });
-    }
-    catch (error)
-    {
-        console.error(error);
-        res.status(500).json({ error: "Failed to retrieve studios" });
-    }
-});
-// AJOUT : route pour afficher les détails d'un studio
-app.get("/studios/:id", async (req, res) => 
-{
-    const studioId = req.params.id;
-    try 
-    {
-        const [studio] = await db.select({
-                                            name: StudioTable.name,
-                                            description: StudioTable.description,
-                                            country: StudioTable.country,
-                                        })
-                                .from(StudioTable)
-                                .where(eq(StudioTable.studio_id, Number(studioId)));
-        if (studio) 
-        {
-            const games = await db.select({ games_id: GameTable.games_id, title: GameTable.title })
-                                    .from(GameTable)
-                                    .where(eq(GameTable.studio, Number(studioId)));
-            // Pour avoir le bonne affichage des dates
-            res.render("studio/studioDetails", { studio, games });
-        }
-        else
-        {
-            return res.status(404).json({ error: "Game not found" });
+           return res.render("game/list", { games: [] }); // Pour ne pas avoir une erreur si il n'y a pas de jeu
         }
     }
     catch (error)
@@ -217,7 +117,90 @@ app.get("/studios/:id", async (req, res) =>
     }
 });
 
+// Profils (inscription // connexion)
+
+app.post("/inscrire", async (req, res) => {
+    const { username, email, password, studio_name, studio_description } = req.body;
+    try {
+        const hash = await bcrypt.hash(password, 10);
+
+        let studioId = null;
+        if (studio_name && studio_name.trim() !== "") {
+            const [studio] = await db.insert(StudioTable)
+                .values({ name: studio_name.trim(), description: studio_description || "" })
+                .returning({ id: StudioTable.studio_id });
+            studioId = studio.id;
+        }
+
+        const [user] = await db.insert(UserTable).values({ username, email, password: hash, studio: studioId }).returning({ id: UserTable.user_id, username: UserTable.username, studio: UserTable.studio }); // Plus long tu meurre Sorry pas Sorry 
+
+        req.session.user = user; // contient maintenant { id, username, studio }
+        res.redirect("/profils");
+    } catch (error) {
+        console.error(error);
+        res.status(400).render("account", { error: "Inscription impossible (email déjà utilisé ?)" });
+    }
+});
+
+app.post("/connexion", async (req, res) => {
+    const { email, password } = req.body;
+    try {
+        const [user] = await db.select().from(UserTable).where(eq(UserTable.email, email));
+        const ok = user && await bcrypt.compare(password, user.password);
+
+        if (!ok) {
+            return res.status(401).render("account", { error: "Email ou mot de passe incorrect" });
+        }
+
+        req.session.user = {
+            id: user.user_id,
+            username: user.username,
+            studio: user.studio,   // null si ce n'est pas un studio
+        };
+        res.redirect("/profils");
+    } catch (error) {
+        console.error(error);
+        res.status(500).render("account", { error: "Erreur serveur" });
+    }
+});
+
+app.post("/deconnexion", (req, res) => {
+    req.session.destroy(() => res.redirect("/"));
+});
+
+function requireLogin(req, res, next) {
+    if (!req.session.user) return res.redirect("/account");
+    next();
+}
+
+app.get("/profils", requireLogin, async (req, res) => {
+    try {
+        const [profile] = await db.select({
+                username: UserTable.username,
+                email: UserTable.email,
+                studioId: StudioTable.studio_id,
+                studioName: StudioTable.name,
+                studioDescription: StudioTable.description,
+                studioCountry: StudioTable.country,
+            }).from(UserTable).leftJoin(StudioTable, eq(UserTable.studio, StudioTable.studio_id)).where(eq(UserTable.user_id, req.session.user.id));
+
+        if (!profile) {
+            return req.session.destroy(() => res.redirect("/account"));
+        }
+
+        let games = [];
+        if (profile.studioId) {
+            games = await db.select().from(GameTable)
+                            .where(eq(GameTable.studio, profile.studioId));
+        }
+
+        res.render("profils", { profile, games });
+    } catch (error) {
+        console.error(error);
+        res.status(500).send("Impossible de charger le profil");
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
-// TEST COMMIT
