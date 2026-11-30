@@ -1,0 +1,25 @@
+<h1>Gestion des comptes</h1>
+
+<ul>
+    {{#each users}}
+        <li>{{username}} — {{email}} — {{role}}</li>
+        <form method="post" action="/admin/users/{{id}}/role">
+            <label for="role-{{id}}">Nouveau rôle</label>
+            <select id="role-{{id}}" name="role" required>
+                <option value="">Choisir un rôle</option>
+                <option value="user">Utilisateur</option>
+                <option value="editeur">Editeur</option>
+                {{#}}
+                <option value="admin">Administrateur</option>
+            </select>
+            <button type="submit">Modifier le rôle</button>
+        </form>
+
+        <form method="post" action="/admin/users/{{id}}/delete"
+            onsubmit="return confirm('Supprimer ce compte ?')">
+            <button type="submit">Supprimer</button>
+        </form>
+    {{else}}
+        <li>Aucun compte.</li>
+    {{/each}}
+</ul>

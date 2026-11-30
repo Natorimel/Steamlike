@@ -46,6 +46,7 @@ const UserTable = sqliteTable("users", {
     email: text("email").notNull().unique(),
     password: text("password").notNull(), // MPD crypté en sha256
     studio: integer("studio_id").references(() => StudioTable.studio_id), // Si c'est un studio
+    role: text("role").notNull().default("user"),
 });
 
 

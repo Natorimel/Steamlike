@@ -242,6 +242,18 @@ function requireLogin(req, res, next) {
     if (!req.session.user) return res.redirect("/account");
     next();
 }
+async function requireAdmin(req, res, next)
+{
+    // On récupère les informations de l'utilisateur
+    const [account] = await db.select({role: UserTable.role})
+                             .from(UserTable)
+                             .where(eq(UserTable.user_id, req.session.user.id));
+    if (account?.role !== "admin")
+    {
+        return res.sendStatus(403);
+    }
+    return next();
+}
 
 app.get("/profils", requireLogin, async (req, res) => {
     try {
@@ -291,6 +303,17 @@ app.get("/studios/:id", async (req, res) => {
     return res.render("studio/studioDetails", { studio, games });
 });
 
+app.get("/admin/users", requireLogin, requireAdmin, async(req,res) =>
+{
+    canChangeRole: user.id !== currentUserId
+    const users = await db.select({id: UserTable.user_id,
+                                   username: UserTable.username,
+                                   email: UserTable.email,
+                                   role: UserTable.role
+                                }).from(UserTable);
+
+    return res.render("admin/users", { users });
+})
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });

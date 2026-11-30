@@ -8,6 +8,27 @@
     <link rel="stylesheet" href="/css/account.css" />
     <link href="/images/icones/favicon.ico" rel="icon" type="image/x-icon">
 </head>
+    <header>
+        <a href="/" class="logo"> Steamlike</a>
+
+        <nav aria-label="Navigation principale">
+            <ul>
+                <li><a href="/">Accueil</a></li>
+                <li><a href="/games">Catalogue</a></li>
+                {{#if user.studio}}
+                    <li><a href="/profils#mes-jeux">Mes jeux</a></li>
+                    <li><a href="/games/new">Ajouter un jeu</a></li>
+                {{/if}}
+
+                {{#if user}}
+                    <li><a href="/profils">Mon profil</a></li>
+                {{else}}
+                    <li><a href="/account">Connexion</a></li>
+                {{/if}}
+            </ul>
+        </nav>
+    </header>
+    <nav> </nav>
     <body>
         {{{ body }}}
     </body>
