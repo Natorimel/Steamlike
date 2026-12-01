@@ -190,21 +190,21 @@ app.get("/games/:id", async (req, res) =>
 // Profils (inscription // connexion)
 
 app.post("/inscrire", async (req, res) => {
-    const { username, email, password, studio_name, studio_description } = req.body;
+    const { username, email, password, publisher_name, publisher_description } = req.body;
     try {
         const hash = await bcrypt.hash(password, 10);
 
-        let studioId = null;
-        if (studio_name && studio_name.trim() !== "") {
-            const [studio] = await db.insert(StudioTable)
-                .values({ name: studio_name.trim(), description: studio_description || "" })
-                .returning({ id: StudioTable.studio_id });
-            studioId = studio.id;
+        let publisherId = null;
+        if (publisher_name && publisher_name.trim() !== "") {
+            const [publisher] = await db.insert(PublisherTable)
+                .values({ name: publisher_name.trim(), description: publisher_description || "" })
+                .returning({ id: PublisherTable.publisher_id });
+            publisherId = publisher.id;
         }
 
-        const [user] = await db.insert(UserTable).values({ username, email, password: hash, studio: studioId }).returning({ id: UserTable.user_id, username: UserTable.username, studio: UserTable.studio }); // Plus long tu meurre Sorry pas Sorry 
+        const [user] = await db.insert(UserTable).values({ username, email, password: hash, publisher: publisherId }).returning({ id: UserTable.user_id, username: UserTable.username, publisher: UserTable.publisher }); // Plus long tu meurre Sorry pas Sorry
 
-        req.session.user = user; // contient maintenant { id, username, studio }
+        req.session.user = user; // contient maintenant { id, username, publisher }
         res.redirect("/profils");
     } catch (error) {
         console.error(error);
@@ -225,7 +225,7 @@ app.post("/connexion", async (req, res) => {
         req.session.user = {
             id: user.user_id,
             username: user.username,
-            studio: user.studio,   // null si ce n'est pas un studio
+            publisher: user.publisher,   // null si ce n'est pas un studio
             isAdmin: user.role === "admin",
         };
         res.redirect("/profils");
@@ -261,20 +261,20 @@ app.get("/profils", requireLogin, async (req, res) => {
         const [profile] = await db.select({
                 username: UserTable.username,
                 email: UserTable.email,
-                studioId: StudioTable.studio_id,
-                studioName: StudioTable.name,
-                studioDescription: StudioTable.description,
-                studioCountry: StudioTable.country,
-            }).from(UserTable).leftJoin(StudioTable, eq(UserTable.studio, StudioTable.studio_id)).where(eq(UserTable.user_id, req.session.user.id));
+                publisherId: PublisherTable.publisher_id,
+                publisherName: PublisherTable.name,
+                publisherDescription: PublisherTable.description,
+                publisherCountry: PublisherTable.country,
+            }).from(UserTable).leftJoin(PublisherTable, eq(UserTable.publisher, PublisherTable.publisher_id)).where(eq(UserTable.user_id, req.session.user.id));
 
         if (!profile) {
             return req.session.destroy(() => res.redirect("/account"));
         }
 
         let games = [];
-        if (profile.studioId) {
+        if (profile.publisherId) {
             games = await db.select().from(GameTable)
-                            .where(eq(GameTable.studio, profile.studioId));
+                            .where(eq(GameTable.publisher, profile.publisherId));
         }
 
         res.render("profils", { profile, games });
@@ -309,8 +309,13 @@ app.get("/admin/users", requireLogin, requireAdmin, async(req,res) =>
     const users = await db.select({id: UserTable.user_id,
                                    username: UserTable.username,
                                    email: UserTable.email,
-                                   role: UserTable.role
-                                }).from(UserTable);
+                                   role: UserTable.role,
+                                   publisherId: UserTable.publisher,
+                                   publisherName: PublisherTable.name,
+                                }).from(UserTable)
+                                .leftJoin(PublisherTable, 
+                                         eq(UserTable.publisher, 
+                                         PublisherTable.publisher_id));
     const publishers = await db.select({id: PublisherTable.publisher_id,
                                         name: PublisherTable.name
                                     }).from(PublisherTable).orderBy(PublisherTable.name);

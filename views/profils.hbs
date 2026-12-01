@@ -3,20 +3,20 @@
         <h1>{{profile.username}}</h1>
         <p class="muted">{{profile.email}}</p>
 
-        {{#if profile.studioId}}
+        {{#if profile.publisherId}}
             <span class="badge">Studio</span>
         {{else}}
             <span class="badge">Joueur</span>
         {{/if}}
     </section>
 
-    {{#if profile.studioId}}
+    {{#if profile.publisherId}}
         <section class="profil-card">
-            <h2>{{profile.studioName}}</h2>
-            {{#if profile.studioCountry}}
-                <p class="muted">{{profile.studioCountry}}</p>
+            <h2>{{profile.publisherName}}</h2>
+            {{#if profile.publisherCountry}}
+                <p class="muted">{{profile.publisherCountry}}</p>
             {{/if}}
-            <p>{{profile.studioDescription}}</p>
+            <p>{{profile.publisherDescription}}</p>
         </section>
 
         <section class="profil-card">

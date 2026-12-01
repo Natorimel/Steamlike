@@ -3,7 +3,21 @@
 <ul>
     {{#each users}}
         <li>
-            <p>{{username}} — {{email}} — {{role}}</p>
+            <p>
+                Pseudo : {{username}} - Email : {{email}}
+                {{#if isPublisher}}
+                    - Editeur : {{publisherName}}
+                {{/if}}
+                {{#if isAdmin}}
+                    - Administrateur
+                {{/if}}
+                {{#if isUser}}
+                    - Joueur
+                {{/if}}
+                {{#if isCurrentUser}}
+                    (vous)
+                {{/if}}
+            </p>
 
             {{#if canChangeRole}}
                 <form method="post" action="/admin/users/{{id}}/role">
