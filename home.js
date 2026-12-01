@@ -49,15 +49,36 @@ app.get("/account", (req, res) => {
     res.render("account");
 });
 
+async function findPublisherAccount(userId) {
+    const [account] = await db.select({
+        role: UserTable.role,
+        publisherID: PublisherTable.publisher_id,
+        publisherName: PublisherTable.name,
+    })
+        .from(UserTable)
+        .innerJoin(PublisherTable, eq(UserTable.publisher, PublisherTable.publisher_id))
+        .where(eq(UserTable.user_id, userId));
+
+    return account;
+}
+
 // AJOUT : route pour afficher la liste des jeux
-app.post("/game", async (req, res) =>
+app.post("/game", requireLogin, async (req, res) =>
 { 
     const { title, release, studio, tags } = req.body ?? {}; //Cette ligne récupère quatre champs du formulaire et crée une variable pour chacun et utilise un objet vide si req.body et null
-
     const gameTitle = typeof title === "string" ? title.trim() : "";
     const releaseDate = new Date(release);
     const studioId = Number(studio);
     const tagIds = [...new Set([tags ?? []].flat().map(Number))]; 
+
+    // On récupère le rôle et l'éditeur de l'utilisateur connecté
+    const account = await findPublisherAccount(req.session.user.id);
+
+    // On vérifie si l'utilisateur est bien un éditeur
+    if (account?.role !== "editeur")
+    {
+        return res.status(403).send("Only accounts linked to a publisher can create games.");
+    }
 
     // Vérifions si c'est une date valide
     const validRelease = typeof release === "string" && /^\d{4}-\d{2}-\d{2}$/.test(release) &&
@@ -97,7 +118,7 @@ app.post("/game", async (req, res) =>
             }
 
             const [game] = await tx.insert(GameTable)
-                                    .values({title: gameTitle, release: releaseDate, studio: studioId})
+                                    .values({title: gameTitle, release: releaseDate, studio: studioId, publisher: account.publisherID})
                                     .returning({ id: GameTable.games_id });
 
             if (tagIds.length > 0) 
@@ -135,13 +156,19 @@ app.get("/games", async (req, res) =>
     }
 });
 // Création d'un jeu
-app.get("/games/new", async (req, res) =>
+app.get("/games/new", requireLogin, async (req, res) =>
 {
     try
     {
+        const account = await findPublisherAccount(req.session.user.id);
+        if (account?.role !== "editeur")
+        {
+            return res.status(403).send("Only accounts linked to a publisher can create games.");
+        }
+
         const studios = await db.select().from(StudioTable);
         const tags = await db.select().from(TagTable);
-        res.render("game/new", {studios, tags});
+        res.render("game/new", {account, studios, tags});
     }
     catch(error)
     {
