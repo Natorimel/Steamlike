@@ -4,7 +4,7 @@
     <p>Sortie le {{game.release}}</p>
     {{!-- Si les information son présente on les affiche --}}
     {{#if game.studio}}<p>Studio : <a href="/studios/{{game.studio.id}}">{{game.studio.name}}</a></p>{{/if}}
-    {{#if game.publisher}}<p>Éditeur : {{game.publisher}}</p>{{/if}}
+    {{#if game.publisher}}<p>Éditeur : <a href="/publishers/{{game.publisher.id}}">{{game.publisher.name}}</a></p>{{/if}}
     {{#if tags}}
         <p>Genres :</p>
         <ul>

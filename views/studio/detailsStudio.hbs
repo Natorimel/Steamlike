@@ -1,0 +1,16 @@
+<h1>{{studio.name}}</h1>
+
+<p>{{studio.description}}</p>
+{{#if studio.country}}<p>Pays : {{studio.country}}</p>{{/if}}
+
+<h2>Jeux développés</h2>
+<ul>
+    {{#each games}}
+        <li><a href="/games/{{games_id}}">{{title}}</a></li>
+    {{else}}
+        <li>Aucun jeu développé pour le moment.</li>
+    {{/each}}
+</ul>
+
+<a href="/studios">Retour à la liste des studios</a>
+{{#if user.isAdmin}} · <a href="/admin/studios/{{studio.studio_id}}/edit">Modifier ce studio</a>{{/if}}

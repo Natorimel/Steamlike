@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<h1>Mes jeux - {{account.publisherName}}</h1>
+<h1>Mes jeux - {{publisher.name}}</h1>
 {{#if games.length}}
     <ul>
         {{#each games}}
@@ -37,5 +37,5 @@
     </ul>
 {{else}}
     <p>Aucun jeu pour le moment...</p>
-    <p>Ajouter un jeu ? <a href="/games/new">Créer un nouveau jeu</a></p>
 {{/if}}
+    <p>Ajouter un jeu ? <a href="/games/new">Créer un nouveau jeu</a></p>

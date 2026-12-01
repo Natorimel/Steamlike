@@ -1,0 +1,10 @@
+<h1>Modifier un studio</h1>
+{{#if error}}<p class="studio-error" role="alert">{{error}}</p>{{/if}}
+
+<form class="studio-form" method="post" action="/admin/studios/{{studio.studio_id}}/edit">
+    {{> studioFields}}
+    <div class="studio-actions">
+        <button type="submit">Enregistrer</button>
+        <a href="/admin/studios">Annuler</a>
+    </div>
+</form>

@@ -16,7 +16,16 @@
             <nav class="site-nav" aria-label="Navigation principale">
                 <ul>
                     <li><a href="/">Accueil</a></li>
-                    <li><a href="/games">Catalogue</a></li>
+                    <li>
+                        <details class="site-nav-menu">
+                            <summary>Catalogue</summary>
+                            <ul>
+                                <li><a href="/games">Jeux</a></li>
+                                <li><a href="/studios">Studios</a></li>
+                                <li><a href="/publishers">Éditeurs</a></li>
+                            </ul>
+                        </details>
+                    </li>
                     {{#if user.isPublisher}}
                         <li><a href="/games/my-games">Mes jeux</a></li>
                         <li><a href="/games/new">Ajouter un jeu</a></li>

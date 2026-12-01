@@ -1,0 +1,14 @@
+<h1>{{publisher.name}}</h1>
+<p>{{publisher.description}}</p>
+{{#if publisher.country}}<p>Pays : {{publisher.country}}</p>{{/if}}
+
+<h2>Jeux édités</h2>
+<ul>
+    {{#each games}}
+        <li><a href="/games/{{games_id}}">{{title}}</a></li>
+    {{else}}
+        <li>Aucun jeu édité pour le moment.</li>
+    {{/each}}
+</ul>
+
+<a href="/publishers">Retour à la liste des éditeurs</a>

@@ -1,0 +1,9 @@
+<h1>Liste des éditeurs</h1>
+
+<ul>
+    {{#each publishers}}
+        <li><a href="/publishers/{{publisher_id}}">{{name}}</a></li>
+    {{else}}
+        <li>Aucun éditeur pour le moment.</li>
+    {{/each}}
+</ul>

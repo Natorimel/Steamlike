@@ -1,0 +1,14 @@
+<h1>Liste des studios</h1>
+
+{{> studioFilters action="/studios"}}
+
+<ul>
+    {{#each studios}}
+        <li>
+            <a href="/studios/{{studio_id}}">{{name}}</a>
+            {{#if country}}<p>{{country}}</p>{{/if}}
+        </li>
+    {{else}}
+        <li>{{#if hasCountryFilter}}Aucun studio pour ce pays.{{else}}Aucun studio pour le moment.{{/if}}</li>
+    {{/each}}
+</ul>
