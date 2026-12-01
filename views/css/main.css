@@ -19,9 +19,76 @@ body {
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     line-height: 1.6;
-    padding: 2rem;
+}
+
+.site-header {
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.site-header__inner,
+.site-content {
     max-width: 900px;
     margin: 0 auto;
+    padding-inline: clamp(1rem, 4vw, 2rem);
+}
+
+.site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding-block: 0.75rem;
+}
+
+.site-brand {
+    color: var(--accent);
+    font-size: 1.125rem;
+    font-weight: 750;
+}
+
+.site-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+}
+
+.site-nav li {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.site-nav a {
+    display: block;
+    padding: 0.625rem 0.75rem;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+.site-nav a:hover,
+.site-nav a:focus-visible {
+    background-color: var(--border);
+    color: var(--accent-hover);
+    text-decoration: none;
+}
+
+.site-header a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.site-content {
+    padding-block: 2rem;
+}
+
+@media (max-width: 600px) {
+    .site-nav {
+        flex-basis: 100%;
+    }
 }
 
 h1, h2, h3 {
