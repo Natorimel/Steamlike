@@ -7,19 +7,26 @@
 
             {{#if canChangeRole}}
                 <form method="post" action="/admin/users/{{id}}/role">
-                    <label for="role-{{id}}">Nouveau rôle</label>
-                    <select id="role-{{id}}" name="role" required>
-                        <option value="">Choisir un rôle</option>
-                        <option value="user">Utilisateur</option>
-                        <option value="editeur">Éditeur</option>
-                        <option value="admin">Administrateur</option>
+                    <label for="role-{{id}}">Rôle</label>
+                    <select id="role-{{id}}" name="role"
+                            onchange="const field = this.form.querySelector('[data-publisher]'); field.hidden = this.value !== 'editeur'; field.disabled = field.hidden;">
+                        <option value="user" {{#if isUser}}selected{{/if}}>Joueur</option>
+                        <option value="editeur" {{#if isPublisher}}selected{{/if}}>Éditeur</option>
+                        <option value="admin" {{#if isAdmin}}selected{{/if}}>Administrateur</option>
                     </select>
-                    <button type="submit">Modifier le rôle</button>
-                </form>
-                
-                <form method="post" action="/admin/users/{{id}}/delete"
-                    onsubmit="return confirm('Supprimer ce compte ?')">
-                    <button type="submit">Supprimer</button>
+
+                    <fieldset data-publisher {{#unless isPublisher}}hidden disabled{{/unless}}>
+                        <label for="publisher-{{id}}">Société d’édition</label>
+                        <select id="publisher-{{id}}" name="publisherId" required>
+                            <option value="">Choisir un éditeur</option>
+                            {{#each publisherOptions}}
+                                <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+                            {{/each}}
+                        </select>
+                        <a href="/admin/publishers#nouvel-editeur">Créer un éditeur</a>
+                    </fieldset>
+
+                    <button type="submit">Enregistrer le rôle</button>
                 </form>
             {{else}}
                 <span>Votre compte</span>

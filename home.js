@@ -311,16 +311,283 @@ app.get("/admin/users", requireLogin, requireAdmin, async(req,res) =>
                                    email: UserTable.email,
                                    role: UserTable.role
                                 }).from(UserTable);
-    
+    const publishers = await db.select({id: PublisherTable.publisher_id,
+                                        name: PublisherTable.name
+                                    }).from(PublisherTable).orderBy(PublisherTable.name);
     const currentUserId = req.session.user.id;
-    const userRows = users.map((user) => (
-    {
+const userRows = users.map(user => 
+    ({
         ...user,
-        canChangeRole: user.id !== currentUserId
-    }));
+        canChangeRole: user.id !== currentUserId,
+        isUser: user.role === "user",
+        isPublisher: user.role === "editeur",
+        isAdmin: user.role === "admin",
+        publisherOptions: publishers.map(publisher => ({
+        ...publisher,
+        selected: publisher.id === user.publisherId
+    }))
+}));
+app.post("/admin/users/:id/role", requireLogin, requireAdmin, async (req, res) => 
+{
+    const id = Number(req.params.id);
+    const role = req.body?.role;
 
-    return res.render("admin/users", { users : userRows});
+    if (!Number.isSafeInteger(id) || id <= 0 || !["user", "editeur", "admin"].includes(role)) 
+    {
+        return res.sendStatus(400);
+    }
+
+    if (id === Number(req.session.user.id)) 
+    {
+        return res.status(403).send("You cannot modify your own role.");
+    }
+
+    const publisherId = role === "editeur" ? Number(req.body?.publisherId) : null;
+
+    if (publisherId !== null && (!Number.isSafeInteger(publisherId) || publisherId <= 0)) 
+    {
+        return res.status(400).send("Choisis un éditeur.");
+    }
+
+    const result = await db.transaction(async tx => 
+    {
+        if (publisherId !== null) 
+        {
+            const [publisher] = await tx.select({ id: PublisherTable.publisher_id })
+                .from(PublisherTable)
+                .where(eq(PublisherTable.publisher_id, publisherId));
+
+            if (!publisher) return "publisher-not-found";
+        }
+
+        const [updated] = await tx.update(UserTable)
+                                  .set({ role, publisher: publisherId })
+                                  .where(eq(UserTable.user_id, id))
+                                  .returning({ id: UserTable.user_id });
+
+        return updated ? "updated" : "user-not-found";
+    });
+
+    if (result === "publisher-not-found") 
+    {
+        return res.status(400).send("Cet éditeur n’existe plus.");
+    }
+    if (result === "user-not-found") return res.sendStatus(404);
+
+    return res.redirect(303, "/admin/users");
+});
+
+return res.render("admin/users", { users: userRows });
 })
-app.listen(PORT, () => {
+function readPublisherForm(body = {}) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const country = typeof body.country === "string" ? body.country.trim() : "";
+
+    return { name, description, country: country || null };
+}
+
+app.get("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
+    return res.render("admin/publishers", { publishers });
+});
+
+app.post("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publisher = readPublisherForm(req.body);
+
+    if (!publisher.name || !publisher.description) {
+        return res.status(400).send("Renseigne le nom et la description.");
+    }
+
+    await db.insert(PublisherTable).values(publisher);
+    return res.redirect(303, "/admin/users");
+});
+
+app.post("/admin/publishers/:id/edit", requireLogin, requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const publisher = readPublisherForm(req.body);
+
+    if (!Number.isSafeInteger(id) || id <= 0 || !publisher.name || !publisher.description) {
+        return res.sendStatus(400);
+    }
+
+    const [updated] = await db.update(PublisherTable)
+        .set(publisher)
+        .where(eq(PublisherTable.publisher_id, id))
+        .returning({ id: PublisherTable.publisher_id });
+
+    if (!updated) return res.sendStatus(404);
+    return res.redirect(303, "/admin/publishers");
+});
+
+app.post("/admin/publishers/:id/delete", requireLogin, requireAdmin, async (req, res) => 
+{
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(400);
+
+    const result = await db.transaction(async tx => 
+    {
+        const [linkedUser] = await tx.select({ id: UserTable.user_id }).from(UserTable).where(eq(UserTable.publisher, id)).limit(1);
+
+        const [linkedGame] = await tx.select({ id: GameTable.games_id }).from(GameTable).where(eq(GameTable.publisher, id)).limit(1);
+
+        if (linkedUser || linkedGame) return "linked";
+
+        const [deleted] = await tx.delete(PublisherTable)
+                                  .where(eq(PublisherTable.publisher_id, id))
+                                  .returning({ id: PublisherTable.publisher_id });
+
+        return deleted ? "deleted" : "not-found";
+    });
+
+    if (result === "linked") 
+    {
+        return res.status(409).send("Réattribue les comptes et les jeux de cet éditeur avant de le supprimer.");
+    }
+    if (result === "not-found") return res.sendStatus(404);
+
+    return res.redirect(303, "/admin/publishers");
+});
+function readPublisherForm(body = {}) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const country = typeof body.country === "string" ? body.country.trim() : "";
+
+    return { name, description, country: country || null };
+}
+
+app.get("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
+    return res.render("admin/publishers", { publishers });
+});
+
+app.post("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publisher = readPublisherForm(req.body);
+
+    if (!publisher.name || !publisher.description) {
+        return res.status(400).send("Renseigne le nom et la description.");
+    }
+
+    await db.insert(PublisherTable).values(publisher);
+    return res.redirect(303, "/admin/users");
+});
+
+app.post("/admin/publishers/:id/edit", requireLogin, requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const publisher = readPublisherForm(req.body);
+
+    if (!Number.isSafeInteger(id) || id <= 0 || !publisher.name || !publisher.description) {
+        return res.sendStatus(400);
+    }
+
+    const [updated] = await db.update(PublisherTable)
+        .set(publisher)
+        .where(eq(PublisherTable.publisher_id, id))
+        .returning({ id: PublisherTable.publisher_id });
+
+    if (!updated) return res.sendStatus(404);
+    return res.redirect(303, "/admin/publishers");
+});
+
+app.post("/admin/publishers/:id/delete", requireLogin, requireAdmin, async (req, res) => 
+{
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(400);
+
+    const result = await db.transaction(async tx => 
+    {
+        const [linkedUser] = await tx.select({ id: UserTable.user_id }).from(UserTable).where(eq(UserTable.publisher, id)).limit(1);
+
+        const [linkedGame] = await tx.select({ id: GameTable.games_id }).from(GameTable).where(eq(GameTable.publisher, id)).limit(1);
+
+        if (linkedUser || linkedGame) return "linked";
+
+        const [deleted] = await tx.delete(PublisherTable)
+                                  .where(eq(PublisherTable.publisher_id, id))
+                                  .returning({ id: PublisherTable.publisher_id });
+
+        return deleted ? "deleted" : "not-found";
+    });
+
+    if (result === "linked") 
+    {
+        return res.status(409).send("Réattribue les comptes et les jeux de cet éditeur avant de le supprimer.");
+    }
+    if (result === "not-found") return res.sendStatus(404);
+
+    return res.redirect(303, "/admin/publishers");
+});
+function readPublisherForm(body = {}) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const country = typeof body.country === "string" ? body.country.trim() : "";
+
+    return { name, description, country: country || null };
+}
+
+app.get("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
+    return res.render("admin/publishers", { publishers });
+});
+
+app.post("/admin/publishers", requireLogin, requireAdmin, async (req, res) => {
+    const publisher = readPublisherForm(req.body);
+
+    if (!publisher.name || !publisher.description) {
+        return res.status(400).send("Renseigne le nom et la description.");
+    }
+
+    await db.insert(PublisherTable).values(publisher);
+    return res.redirect(303, "/admin/users");
+});
+
+app.post("/admin/publishers/:id/edit", requireLogin, requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const publisher = readPublisherForm(req.body);
+
+    if (!Number.isSafeInteger(id) || id <= 0 || !publisher.name || !publisher.description) {
+        return res.sendStatus(400);
+    }
+
+    const [updated] = await db.update(PublisherTable)
+        .set(publisher)
+        .where(eq(PublisherTable.publisher_id, id))
+        .returning({ id: PublisherTable.publisher_id });
+
+    if (!updated) return res.sendStatus(404);
+    return res.redirect(303, "/admin/publishers");
+});
+
+app.post("/admin/publishers/:id/delete", requireLogin, requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(400);
+
+    const result = await db.transaction(async tx => {
+        const [linkedUser] = await tx.select({ id: UserTable.user_id })
+                                     .from(UserTable).where(eq(UserTable.publisher, id)).limit(1);
+
+        const [linkedGame] = await tx.select({ id: GameTable.games_id })
+                                    .from(GameTable).where(eq(GameTable.publisher, id)).limit(1);
+
+        if (linkedUser || linkedGame) return "linked";
+
+        const [deleted] = await tx.delete(PublisherTable)
+                                  .where(eq(PublisherTable.publisher_id, id))
+                                  .returning({ id: PublisherTable.publisher_id });
+
+        return deleted ? "deleted" : "not-found";
+    });
+
+    if (result === "linked") 
+    {
+        return res.status(409).send("Réattribue les comptes et les jeux de cet éditeur avant de le supprimer.");
+    }
+    if (result === "not-found") return res.sendStatus(404);
+
+    return res.redirect(303, "/admin/publishers");
+});
+
+app.listen(PORT, () => 
+{
     console.log(`Server is running on http://localhost:${PORT}`);
 });

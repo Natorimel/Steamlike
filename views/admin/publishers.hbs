@@ -1,0 +1,31 @@
+<h1>Gestion des éditeurs</h1>
+<p><a href="/admin/users">Retour aux utilisateurs</a></p>
+
+<h2 id="nouvel-editeur">Créer un éditeur</h2>
+<form method="post" action="/admin/publishers">
+    <label>Nom <input name="name" required></label>
+    <label>Description <textarea name="description" required></textarea></label>
+    <label>Pays <input name="country"></label>
+    <button type="submit">Créer l’éditeur</button>
+</form>
+
+<h2>Éditeurs existants</h2>
+<ul>
+    {{#each publishers}}
+        <li>
+            <form method="post" action="/admin/publishers/{{publisher_id}}/edit">
+                <label>Nom <input name="name" value="{{name}}" required></label>
+                <label>Description <textarea name="description" required>{{description}}</textarea></label>
+                <label>Pays <input name="country" value="{{country}}"></label>
+                <button type="submit">Enregistrer</button>
+            </form>
+
+            <form method="post" action="/admin/publishers/{{publisher_id}}/delete"
+                  onsubmit="return confirm('Supprimer cet éditeur ?')">
+                <button type="submit">Supprimer</button>
+            </form>
+        </li>
+    {{else}}
+        <li>Aucun éditeur.</li>
+    {{/each}}
+</ul>
