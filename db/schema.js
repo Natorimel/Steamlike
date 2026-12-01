@@ -40,4 +40,9 @@ const GameTagTable = sqliteTable("game_tag", {
     tag_id: integer("tag_id").references(() => TagTable.tag_id).notNull(),
 });
 
-module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable };
+const FavoriteGame = sqliteTable("favorites", {
+    favorites_id: integer("id").primaryKey({autoIncrement: true}),
+    games_id: integer("game_id").references(() => GameTable.games_id)
+})
+
+module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, FavoriteGame };

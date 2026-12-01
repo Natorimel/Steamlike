@@ -5,7 +5,7 @@ const { eq } = require("drizzle-orm");
 const express = require("express");
 const bodyParser = require("body-parser");
 const db = require("./db");
-const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable} = require("./db/schema"); // AJOUT : importation des tables de la base de données
+const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, FavoriteGame} = require("./db/schema"); // AJOUT : importation des tables de la base de données
 
 const app = express();
 const PORT = 3000;
@@ -22,8 +22,12 @@ hbs.registerPartials(path.join(__dirname, "views", "partials")); // On définit 
 app.use(bodyParser.urlencoded({ extended: true }));
 
 app.get("/", async (req, res) => {
-    const games = await db.select().from(GameTable);    // RENAME : tasks --> games
-    res.render("home", { games });;
+    const Favoritegames = await db.select({favorites_id: FavoriteGame.favorites_id,
+                                            games_id: GameTable.games_id,
+                                             title: GameTable.title})
+                                .from(FavoriteGame)
+                                .leftJoin(GameTable, eq(FavoriteGame.games_id, GameTable.games_id));    // RENAME : tasks --> games
+    res.render("home", { Favoritegames });
 });
 
 app.post("/game", async (req, res) => {
@@ -41,12 +45,13 @@ app.get("/games", async (req, res) =>
 {
     try
     {
-        const games = await db.select().from(GameTable); 
+        const games = await db.select().from(GameTable);
+        const Favoritegames = await db.select({favorites_id: FavoriteGame.favorites_id, games_id: GameTable.games_id, title: GameTable.title}).from(FavoriteGame).leftJoin(GameTable, eq(FavoriteGame.games_id, GameTable.games_id));
         if (!games || games.length === 0)
         {
             return res.status(404).json({ error: "No games found" });
         }
-        res.render("game/list", { games });
+        res.render("game/list", { games, Favoritegames });
     }
     catch (error)
     {
@@ -58,6 +63,53 @@ app.get("/games", async (req, res) =>
 app.get("/games/:id", async (req, res) => 
 {
     const gameId = req.params.id;
+    try 
+    {
+        const [game] = await db.select({
+                                            title: GameTable.title,
+                                            release: GameTable.release,
+                                            studio: {id: StudioTable.studio_id, name: StudioTable.name},
+                                            publisher: PublisherTable.name,
+                                        })
+                                .from(GameTable)
+                                .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
+                                .leftJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
+                                .where(eq(GameTable.games_id, Number(gameId)));
+        if (game) 
+        {
+            const tags = await db.select({ name: TagTable.name })
+                                    .from(GameTagTable)
+                                    .innerJoin(TagTable, eq(GameTagTable.tag_id, TagTable.tag_id))
+                                    .where(eq(GameTagTable.game_id, Number(gameId)));
+            // Pour avoir le bonne affichage des dates
+            game.release = game.release.toLocaleDateString("fr-FR", { timeZone: "UTC"});
+            res.render("game/gameDetails", { game, tags });
+        }
+        else
+        {
+            return res.status(404).json({ error: "Game not found" });
+        }
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve game details" });
+    }
+});
+// AJOUT : route pour ajouter/enlever un jeu de nos favoris
+app.post("/games/:id", async (req, res) => 
+{
+    const gameId = req.params.id;
+    const [isfavorite] = await db.select().from(FavoriteGame).where(eq(FavoriteGame.games_id, Number(gameId)));
+    if (isfavorite)
+    {
+        await db.delete(FavoriteGame).where(eq(FavoriteGame.games_id, Number(gameId)));
+    }
+    else
+    {
+
+        await db.insert(FavoriteGame).values({ games_id: gameId});
+    }
     try 
     {
         const [game] = await db.select({

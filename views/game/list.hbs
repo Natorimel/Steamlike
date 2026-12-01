@@ -1,5 +1,20 @@
 <h1>Liste des jeux</h1>
-
+<div>
+    {{#if Favoritegames}}
+    <p>Jeux Mis en avant</p>
+    <ul>
+    {{#each Favoritegames}}
+        <li>
+            <a href="/games/{{games_id}}">{{title}}</a>
+        </li>
+    {{/each}}
+    </ul>
+    
+    {{else}}
+        <p>Aucun jeux favoris trouvé.</p>
+    {{/if}}
+</div>
+<p>Liste de jeux</p>
 <ul>
     {{#each games}}
         <li>

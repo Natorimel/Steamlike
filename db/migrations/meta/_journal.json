@@ -29,6 +29,13 @@
       "when": 1795433145940,
       "tag": "0003_wealthy_tomas",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796138522804,
+      "tag": "0004_real_odin",
+      "breakpoints": true
     }
   ]
 }
