@@ -1,0 +1,36 @@
+<h1>Modifier le jeu</h1>
+
+<form action="/games/{{game.id}}/edit" method="post">
+    {{!-- TITRE DU JEU --}}
+    <label for="title">Titre du jeu</label>
+    <input type="text" id="title" name="title" value="{{game.title}}" required>
+    <br>
+    {{!-- DATE DE SORTIE --}}
+    <label for="release">Date de sortie</label>
+    <input type="date" id="release" name="release" value="{{game.release}}" required>
+    <br>
+    {{!-- ÉDITEUR (NON CHANGABLE) --}}
+    <label for="publisher">Éditeur</label>
+    <input type="text" id="publisher" value="{{game.publisher}}" readonly>
+    <br>
+    {{!-- STUDIO --}}
+    <label for="studio">Studio</label>
+    <select id="studio" name="studio" required>
+        <option value="">Choisir un studio</option>
+        {{#each studios}}
+            <option value="{{studio_id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+        {{/each}}
+    </select>
+    {{!-- GENRES --}}
+    <fieldset>
+        <legend>Genres</legend>
+        {{#each tags}}
+            <label>
+                <input type="checkbox" name="tags" value="{{tag_id}}" {{#if selected}}checked{{/if}}>
+                {{name}}
+            </label>
+        {{/each}}
+    </fieldset>
+
+    <button type="submit">Enregistrer les modifications</button>
+</form>

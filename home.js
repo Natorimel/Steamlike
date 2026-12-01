@@ -260,24 +260,46 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
         return res.status(500).send("Unable to save the game.");
     }
 });
-// Page personnelle de l'editeur
-app.get("/games/my-games",requireLogin, requirePublisher, async (req, res) => 
-{
-    // On récupère les jeux de l'éditeur connecté et on les affiche dans la vue "mes-jeux".
-    try
-    {
-        const games = await db.select().from(GameTable)
-            .where(eq(GameTable.publisher, req.account.publisherId));
+// Page personnelle de l'éditeur
+app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
+    try {
+        const publisherFilter = eq(GameTable.publisher, req.account.publisherId);
+        const games = await db.select({
+            games_id: GameTable.games_id,
+            title: GameTable.title,
+            release: GameTable.release,
+            studio: { name: StudioTable.name },
+            publisher: { name: PublisherTable.name },
+            legacyTag: { name: TagTable.name },
+        })
+            .from(GameTable)
+            .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
+            .innerJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
+            .leftJoin(TagTable, eq(GameTable.tag_1, TagTable.tag_id))
+            .where(publisherFilter);
 
-        const formattedGames = games.map(game => ({
+        const gameTags = await db.selectDistinct({ gameId: GameTagTable.game_id, name: TagTable.name })
+            .from(GameTagTable)
+            .innerJoin(GameTable, eq(GameTagTable.game_id, GameTable.games_id))
+            .innerJoin(TagTable, eq(GameTagTable.tag_id, TagTable.tag_id))
+            .where(publisherFilter)
+            .orderBy(TagTable.name);
+
+        const tagsByGame = new Map();
+        for (const { gameId, name } of gameTags) {
+            if (!tagsByGame.has(gameId)) tagsByGame.set(gameId, []);
+            tagsByGame.get(gameId).push({ name });
+        }
+
+        // Les anciens jeux peuvent encore avoir leur genre dans la table games.
+        const formattedGames = games.map(({ legacyTag, ...game }) => ({
             ...game,
             release: formatReleaseDate(game.release),
+            tags: tagsByGame.get(game.games_id) ?? (legacyTag ? [legacyTag] : []),
         }));
 
         return res.render("game/myGames", { games: formattedGames });
-    }
-    catch (error)
-    {
+    } catch (error) {
         console.error(error);
         return res.status(500).send("Unable to load the publisher's games.");
     }
@@ -329,12 +351,24 @@ app.post("/games/:id/delete", requireLogin, requirePublisher, async (req, res) =
     }
 });
 // Modification d'un jeu par l'éditeur
+// Affichage du formulaire de modification d'un jeu
 app.get("/games/:id/edit", requireLogin, requirePublisher, async (req, res) =>
 {
     const gameId = Number(req.params.id);
-    try
+    if (!isValidId(gameId)) 
+    {
+        return res.sendStatus(400);
+    }
+
+    const ownedGame = and(
+        eq(GameTable.games_id, gameId),
+        eq(GameTable.publisher, req.account.publisherId)
+    );
+
+    try 
     {
         const [game] = await db.select({
+            id: GameTable.games_id,
             title: GameTable.title,
             release: GameTable.release,
             studio: { id: StudioTable.studio_id, name: StudioTable.name },
@@ -343,15 +377,140 @@ app.get("/games/:id/edit", requireLogin, requirePublisher, async (req, res) =>
             .from(GameTable)
             .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
             .leftJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
-            .where(eq(GameTable.games_id, gameId));
-        return res.render("game/editGame", { game });
-    }
-    catch (error)
+            .where(ownedGame);
+
+        if (!game) 
+        {
+            return res.sendStatus(404);
+        }
+
+        const tags = await db.select({
+            tag_id: TagTable.tag_id,
+            name: TagTable.name,
+        }).from(TagTable);
+
+        const gameTags = await db.select({ tagId: GameTagTable.tag_id })
+                                .from(GameTagTable)
+                                .where(eq(GameTagTable.game_id, gameId));
+
+        const selectedTagIds = new Set(gameTags.map(({ tagId }) => tagId));
+
+        const studios = await db.select({studio_id: StudioTable.studio_id, name: StudioTable.name}).from(StudioTable);
+
+        return res.render("game/editGame", {
+            game: {
+                ...game,
+                release: game.release?.toISOString().slice(0, 10) ?? "",
+            },
+            studios: studios.map(studio => ({
+                ...studio,
+                selected: studio.studio_id === game.studio?.id,
+            })),
+            tags: tags.map(tag => ({
+                ...tag,
+                selected: selectedTagIds.has(tag.tag_id),
+            })),
+        });
+    } 
+    catch (error) 
     {
         console.error(error);
         return res.status(500).send("Unable to load the game details.");
     }
 });
+
+app.post("/games/:id/edit", requireLogin, requirePublisher, async (req, res) => {
+    const gameId = Number(req.params.id);
+    if (!isValidId(gameId)) {
+        return res.sendStatus(400);
+    }
+
+    const { title, release, studio, tags } = req.body ?? {};
+    const gameTitle = typeof title === "string" ? title.trim() : "";
+    const releaseDate = new Date(release);
+    const studioId = Number(studio);
+    const tagIds = [...new Set([tags ?? []].flat().map(Number))];
+
+    const validRelease =
+        typeof release === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(release) &&
+        !Number.isNaN(releaseDate.getTime()) &&
+        releaseDate.toISOString().slice(0, 10) === release;
+
+    if (!gameTitle || !validRelease || !isValidId(studioId) || !tagIds.every(isValidId)) {
+        return res.status(400).send("Please check the title, release date, studio, and genres.");
+    }
+
+    const ownedGame = and(
+        eq(GameTable.games_id, gameId),
+        eq(GameTable.publisher, req.account.publisherId)
+    );
+
+    try {
+        const result = await db.transaction(async (tx) => 
+        {
+            const [selectedStudio] = await tx.select({ id: StudioTable.studio_id })
+                .from(StudioTable)
+                .where(eq(StudioTable.studio_id, studioId));
+
+            if (!selectedStudio) {
+                return "invalid-selection";
+            }
+
+            if (tagIds.length > 0) 
+            {
+                const selectedTags = await tx.select({ id: TagTable.tag_id })
+                    .from(TagTable)
+                    .where(inArray(TagTable.tag_id, tagIds));
+
+                if (selectedTags.length !== tagIds.length) 
+                {
+                    return "invalid-selection";
+                }
+            }
+
+            const [updatedGame] = await tx.update(GameTable)
+                .set({ title: gameTitle, release: releaseDate, studio: studioId })
+                .where(ownedGame)
+                .returning({ id: GameTable.games_id });
+
+            if (!updatedGame) 
+            {
+                return "not-found";
+            }
+
+            await tx.delete(GameTagTable)
+                .where(eq(GameTagTable.game_id, updatedGame.id));
+
+            if (tagIds.length > 0) 
+            {
+                await tx.insert(GameTagTable).values(
+                    tagIds.map(tagId => ({game_id: updatedGame.id,tag_id: tagId,}))
+                );
+            }
+
+            return "updated";
+        });
+
+        if (result === "not-found") 
+        {
+            return res.sendStatus(404);
+        }
+
+        if (result === "invalid-selection") 
+        {
+            return res.status(400).send("The selected studio or one of the selected genres could not be found.");
+        }
+
+        return res.redirect(303, "/games/my-games");
+    } 
+    catch (error) 
+    {
+        console.error(error);
+        return res.status(500).send("Unable to update the game.");
+    }
+});
+
 
 app.get("/games/:id", async (req, res) => {
     const gameId = Number(req.params.id);

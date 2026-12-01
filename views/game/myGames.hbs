@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 
+<h1>Mes jeux - {{account.publisherName}}</h1>
 {{#if games.length}}
     <ul>
         {{#each games}}
@@ -9,14 +10,15 @@
                 {{#if studio}}
                     <span> - Studio : {{studio.name}}</span>
                 {{/if}}
-
-                {{!-- Affichage des tags si disponibles --}}
+                {{!-- Affichage des tags --}}
                 {{#if tags.length}}
                     <span> - Genres :
-                        {{#each tags}}
-                            {{name}}{{#unless @last}}, {{/unless}}
-                        {{/each}}
+                        {{#each tags}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}
                     </span>
+                {{/if}}
+                {{!-- Affichage de l'éditeur si disponible --}}
+                {{#if publisher}}
+                    <span> - Éditeur : {{publisher.name}}</span>
                 {{/if}}
 
                 {{!-- Affichage de la date de sortie si disponible --}}
@@ -24,10 +26,6 @@
                     <span> - Date de sortie : {{release}}</span>
                 {{/if}}
 
-                {{!-- Affichage de l'éditeur si disponible --}}
-                {{#if publisher}}
-                    <span> - Éditeur : {{publisher.name}}</span>
-                {{/if}}
                 {{!-- Bouton de suppression ou d'édition --}}
                 <form action="/games/{{games_id}}/delete" method="post" style="display:inline;"
                       onsubmit="return confirm('Supprimer définitivement ce jeu ?')">
