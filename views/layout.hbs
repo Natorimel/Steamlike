@@ -15,7 +15,7 @@
             <ul>
                 <li><a href="/">Accueil</a></li>
                 <li><a href="/games">Catalogue</a></li>
-                {{#if user.studio}}
+                {{#if user.isPublisher}}
                     <li><a href="/profils#mes-jeux">Mes jeux</a></li>
                     <li><a href="/games/new">Ajouter un jeu</a></li>
                 {{/if}}
