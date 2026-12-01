@@ -13,15 +13,21 @@
 <ul>
     {{#each publishers}}
         <li>
-            <form method="post" action="/admin/publishers/{{publisher_id}}/edit">
-                <label>Nom <input name="name" value="{{name}}" required></label>
-                <label>Description <textarea name="description" required>{{description}}</textarea></label>
-                <label>Pays <input name="country" value="{{country}}"></label>
-                <button type="submit">Enregistrer</button>
-            </form>
+            <p><strong>{{name}}</strong></p>
+
+            <details>
+                <summary>Modifier</summary>
+
+                <form method="post" action="/admin/publishers/{{publisher_id}}/edit">
+                    <label>Nom <input name="name" value="{{name}}" required></label>
+                    <label>Description <textarea name="description" required>{{description}}</textarea></label>
+                    <label>Pays <input name="country" value="{{country}}"></label>
+                    <button type="submit">Enregistrer</button>
+                </form>
+            </details>
 
             <form method="post" action="/admin/publishers/{{publisher_id}}/delete"
-                  onsubmit="return confirm('Supprimer cet éditeur ?')">
+                onsubmit="return confirm('Supprimer cet éditeur ?')">
                 <button type="submit">Supprimer</button>
             </form>
         </li>
