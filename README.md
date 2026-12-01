@@ -9,7 +9,7 @@ Elle permet :
     - D'y mettre un jeu
     - D'y supprimer le jeu
 
-- A un studio : 
+- A un editeur : 
     - D'y Déposer un jeux vidéo
     - De mettre une date de realese
     - De le supprimer
@@ -17,9 +17,8 @@ Elle permet :
     - D'y assignier un genre
 
 - A l'Admin :
-    - De créé un genre
-    - De le supprimer
-    - de le modifier
+    - De créé un genre, supprimer ou modifier
+    - de géré un utilisateur (créer, supprimer, modifier)
 
 ## Stack technique
 
