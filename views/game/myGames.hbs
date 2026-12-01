@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+
+{{#if games.length}}
+    <ul>
+        {{#each games}}
+            <li>
+                <a href="/games/{{games_id}}">{{title}}</a>
+                {{!-- Affichage du studio si disponible --}}
+                {{#if studio}}
+                    <span> - Studio : {{studio.name}}</span>
+                {{/if}}
+
+                {{!-- Affichage des tags si disponibles --}}
+                {{#if tags.length}}
+                    <span> - Genres :
+                        {{#each tags}}
+                            {{name}}{{#unless @last}}, {{/unless}}
+                        {{/each}}
+                    </span>
+                {{/if}}
+
+                {{!-- Affichage de la date de sortie si disponible --}}
+                {{#if release}}
+                    <span> - Date de sortie : {{release}}</span>
+                {{/if}}
+
+                {{!-- Affichage de l'éditeur si disponible --}}
+                {{#if publisher}}
+                    <span> - Éditeur : {{publisher.name}}</span>
+                {{/if}}
+                {{!-- Bouton de suppression ou d'édition --}}
+                <form action="/games/{{games_id}}/delete" method="post" style="display:inline;"
+                      onsubmit="return confirm('Supprimer définitivement ce jeu ?')">
+                    <button type="submit">Supprimer</button>
+                </form>
+                <a href="/games/{{games_id}}/edit">Modifier</a>
+            </li>
+        {{/each}}
+    </ul>
+{{else}}
+    <p>Aucun jeu pour le moment...</p>
+    <p>Ajouter un jeu ? <a href="/games/new">Créer un nouveau jeu</a></p>
+{{/if}}

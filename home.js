@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { eq, inArray } = require("drizzle-orm");
+const { eq, inArray, and } = require("drizzle-orm");
 
 const express = require("express");
 const bodyParser = require("body-parser");
@@ -70,6 +70,11 @@ function requireAdmin(req, res, next) {
 
 function isValidId(id) {
     return Number.isSafeInteger(id) && id > 0;
+}
+
+function formatReleaseDate(date) {
+    // Le fuseau du serveur ne doit pas décaler la date de sortie.
+    return date?.toLocaleDateString("fr-FR", { timeZone: "UTC" });
 }
 
 // Accueil
@@ -171,10 +176,6 @@ app.get("/profils", requireLogin, async (req, res) => {
     }
 });
 
-app.get("/profils/mes-jeux", requireLogin, requirePublisher, (req, res) => {
-    return res.redirect("/profils#mes-jeux");
-});
-
 // Catalogue et création de jeux
 
 app.get("/games", async (req, res) => {
@@ -252,11 +253,103 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
         if (gameId === null) {
             return res.status(400).send("The selected studio or one of the selected genres could not be found.");
         }
-
+        
         return res.redirect(303, `/games/${gameId}`);
     } catch (error) {
         console.error(error);
         return res.status(500).send("Unable to save the game.");
+    }
+});
+// Page personnelle de l'editeur
+app.get("/games/my-games",requireLogin, requirePublisher, async (req, res) => 
+{
+    // On récupère les jeux de l'éditeur connecté et on les affiche dans la vue "mes-jeux".
+    try
+    {
+        const games = await db.select().from(GameTable)
+            .where(eq(GameTable.publisher, req.account.publisherId));
+
+        const formattedGames = games.map(game => ({
+            ...game,
+            release: formatReleaseDate(game.release),
+        }));
+
+        return res.render("game/myGames", { games: formattedGames });
+    }
+    catch (error)
+    {
+        console.error(error);
+        return res.status(500).send("Unable to load the publisher's games.");
+    }
+});
+// Suppression d'un jeu par l'éditeur
+app.post("/games/:id/delete", requireLogin, requirePublisher, async (req, res) => 
+{
+    const gameId = Number(req.params.id);
+    if (!isValidId(gameId)) 
+    {
+        return res.sendStatus(400);
+    }
+    // On vérifie que le jeu appartient bien à l'éditeur connecté avant de le supprimer.
+    const ownedGame = and(
+        eq(GameTable.games_id, gameId),
+        eq(GameTable.publisher, req.account.publisherId)
+    );
+
+    try 
+    {
+        const deleted = await db.transaction(async (tx) => 
+        {
+            const [game] = await tx.select({ id: GameTable.games_id })
+                .from(GameTable)
+                .where(ownedGame);
+
+            if (!game) {
+                return false;
+            }
+
+            await tx.delete(GameTagTable)
+                .where(eq(GameTagTable.game_id, game.id));
+
+            await tx.delete(GameTable).where(ownedGame);
+            return true;
+        });
+
+        if (!deleted) 
+        {
+            return res.sendStatus(404);
+        }
+
+        return res.redirect(303, "/games/my-games");
+    } 
+    catch (error) 
+    {
+        console.error(error);
+        return res.status(500).send("Unable to delete the game.");
+    }
+});
+// Modification d'un jeu par l'éditeur
+app.get("/games/:id/edit", requireLogin, requirePublisher, async (req, res) =>
+{
+    const gameId = Number(req.params.id);
+    try
+    {
+        const [game] = await db.select({
+            title: GameTable.title,
+            release: GameTable.release,
+            studio: { id: StudioTable.studio_id, name: StudioTable.name },
+            publisher: PublisherTable.name,
+        })
+            .from(GameTable)
+            .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
+            .leftJoin(PublisherTable, eq(GameTable.publisher, PublisherTable.publisher_id))
+            .where(eq(GameTable.games_id, gameId));
+        return res.render("game/editGame", { game });
+    }
+    catch (error)
+    {
+        console.error(error);
+        return res.status(500).send("Unable to load the game details.");
     }
 });
 
@@ -282,17 +375,13 @@ app.get("/games/:id", async (req, res) => {
             .innerJoin(TagTable, eq(GameTagTable.tag_id, TagTable.tag_id))
             .where(eq(GameTagTable.game_id, gameId));
 
-        // Le fuseau du serveur ne doit pas décaler la date de sortie.
-        game.release = game.release.toLocaleDateString("fr-FR", { timeZone: "UTC" });
+        game.release = formatReleaseDate(game.release);
         return res.render("game/gameDetails", { game, tags });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ error: "Failed to retrieve game details" });
     }
 });
-
-// Studios
-
 app.get("/studios", async (req, res) => {
     const studios = await db.select().from(StudioTable);
     return res.render("studio/list", { studios });
