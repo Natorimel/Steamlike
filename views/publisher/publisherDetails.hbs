@@ -1,0 +1,18 @@
+<div>
+    {{!-- Si les information sont présente on les affiche --}}
+    <p>Nom : {{publisher.name}}</p>
+    <p>description : {{publisher.description}}</p>
+    {{#if publisher.country}}<p>Pays : {{publisher.country}}</p>{{/if}}
+    {{#if games}}
+        <p>Games published :</p>
+        <ul>
+            {{#each games}}
+                <a href="/games/{{this.games_id}}"><li>{{this.title}}</li></a>
+            {{/each}}
+        </ul>
+    {{/if}}
+</div>
+
+<a href="/games">Retour à la liste de jeux</a>
+<br>
+<a href="/studios">Retour à la liste de studio</a>

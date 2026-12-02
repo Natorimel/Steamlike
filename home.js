@@ -144,7 +144,7 @@ app.get("/games/:id", async (req, res) =>
                                             title: GameTable.title,
                                             release: GameTable.release,
                                             studio: {id: StudioTable.studio_id, name: StudioTable.name},
-                                            publisher: PublisherTable.name,
+                                            publisher: {id: PublisherTable.publisher_id, name: PublisherTable.name},
                                         })
                                 .from(GameTable)
                                 .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
@@ -191,7 +191,7 @@ app.post("/games/:id", async (req, res) =>
                                             title: GameTable.title,
                                             release: GameTable.release,
                                             studio: {id: StudioTable.studio_id, name: StudioTable.name},
-                                            publisher: PublisherTable.name,
+                                            publisher: {id: PublisherTable.publisher_id, name: PublisherTable.name}
                                         })
                                 .from(GameTable)
                                 .leftJoin(StudioTable, eq(GameTable.studio, StudioTable.studio_id))
@@ -233,7 +233,7 @@ app.get("/studios", async (req, res) =>
     catch (error)
     {
         console.error(error);
-        res.status(500).json({ error: "Failed to retrieve studios" });
+        res.status(500).json({ error: "Failed to studio studios" });
     }
 });
 // AJOUT : route pour afficher les détails d'un studio
@@ -259,13 +259,45 @@ app.get("/studios/:id", async (req, res) =>
         }
         else
         {
-            return res.status(404).json({ error: "Game not found" });
+            return res.status(404).json({ error: "Studio not found" });
         }
     }
     catch (error)
     {
         console.error(error);
-        res.status(500).json({ error: "Failed to retrieve game details" });
+        res.status(500).json({ error: "Failed to retrieve studio details" });
+    }
+});
+
+app.get("/publisher/:id", async (req, res) => 
+{
+    const publisherId = req.params.id;
+    try 
+    {
+        const [publisher] = await db.select({
+                                            name: PublisherTable.name,
+                                            description: PublisherTable.description,
+                                            country: PublisherTable.country,
+                                        })
+                                .from(PublisherTable)
+                                .where(eq(PublisherTable.publisher_id, Number(publisherId)));
+        if (publisher) 
+        {
+            const games = await db.select({ games_id: GameTable.games_id, title: GameTable.title })
+                                    .from(GameTable)
+                                    .where(eq(GameTable.publisher, Number(publisherId)));
+            // Pour avoir le bonne affichage des dates
+            res.render("publisher/publisherDetails", { publisher, games });
+        }
+        else
+        {
+            return res.status(404).json({ error: "Publisher not found" });
+        }
+    }
+    catch (error)
+    {
+        console.error(error);
+        res.status(500).json({ error: "Failed to retrieve publisher details" });
     }
 });
 
