@@ -79,8 +79,10 @@
   },
   "scripts": {
     "start": "node home.js",
-    "dev": "nodemon home.js"
+    "dev": "nodemon home.js",
+    "seed" : "node seed.js"
   },
+  
   "keywords": [],
   "author": "",
   "license": "ISC",

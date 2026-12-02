@@ -90,3 +90,5 @@ if $USE_DOCKER; then
 else
   ok "Initialisation terminée. Lance l'application avec : npm run dev  (ou npm start)"
 fi
+
+node seed.js
