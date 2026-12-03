@@ -1,3 +1,4 @@
+
 :root {
     --bg: #121212;
     --surface: #1e1e1e;
@@ -6,6 +7,10 @@
     --text-muted: #9a9a9a;
     --accent: #4da3ff;
     --accent-hover: #7bbcff;
+    --danger: #ffb4b4;
+    --danger-border: #aa5a5a;
+    --danger-bg: #502525;
+    color-scheme: dark;
 }
 
 * {
@@ -14,18 +19,52 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     background-color: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     line-height: 1.6;
-    padding: 2rem;
+}
+
+.site-header {
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.site-header__inner,
+.site-content {
     max-width: 900px;
     margin: 0 auto;
 }
 
+/* 
+   Typographie et liens
+    */
+
 h1, h2, h3 {
     margin-bottom: 1rem;
+    line-height: 1.25;
+}
+
+h1 {
+    font-size: 1.75rem;
+}
+
+h2 {
+    font-size: 1.25rem;
+}
+
+/* Espace avant un titre de section, sauf s'il ouvre la page */
+.site-content > * + h2 {
+    margin-top: 2rem;
+}
+
+.site-content > p {
+    margin-bottom: 0.75rem;
 }
 
 a {
@@ -37,6 +76,23 @@ a:hover {
     color: var(--accent-hover);
     text-decoration: underline;
 }
+
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Liens "Retour à la liste", "Retour aux comptes"... */
+.site-content > a {
+    display: inline-block;
+    margin-top: 1rem;
+}
+
+/*
+   Listes (jeux, studios, éditeurs, utilisateurs)
+ */
 
 ul {
     list-style: none;
@@ -50,7 +106,80 @@ li {
     margin-bottom: 0.5rem;
 }
 
-input, button {
+li > p,
+li > div > p {
+    margin: 0;
+}
+
+/* Sous-texte d'une ligne : pays d'un studio, etc. */
+li a + p {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+/* Infos secondaires d'un jeu (studio, genres, date) dans "Mes jeux" */
+li > span {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+li > form {
+    margin-top: 0.75rem;
+}
+
+   /* Accueil (home.hbs) */
+
+.site-content > h1 + h2 {
+    color: var(--text-muted);
+    font-size: 1.125rem;
+    font-weight: 400;
+    margin-bottom: 1.5rem;
+}
+
+.site-content > h2 + div > a {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    background-color: var(--accent);
+    color: #000;
+    font-weight: 600;
+}
+
+.site-content > h2 + div > a:hover {
+    background-color: var(--accent-hover);
+    color: #000;
+    text-decoration: none;
+}
+
+/* Fiches détail (jeu, studio, éditeur) */
+
+/* Bloc d'infos d'un jeu */
+.site-content > div > p {
+    margin-bottom: 0.5rem;
+}
+
+/* Genres affichés comme des pastilles */
+.site-content div > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.site-content div > ul li {
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+   /* Formulaires (champs communs) */
+
+input,
+select,
+textarea,
+button {
     background-color: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
@@ -59,9 +188,59 @@ input, button {
     font: inherit;
 }
 
-input:focus {
+select,
+textarea {
+    background-color: var(--bg);
+}
+
+textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
     outline: none;
     border-color: var(--accent);
+}
+
+input[readonly] {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    width: auto;
+    padding: 0;
+    accent-color: var(--accent);
+}
+
+label {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+fieldset {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem 1rem;
+}
+
+legend {
+    padding-inline: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* Cases à cocher des genres */
+fieldset > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-right: 1rem;
+    color: var(--text);
 }
 
 button {
@@ -69,8 +248,74 @@ button {
     background-color: var(--accent);
     color: #000;
     border: none;
+    font-weight: 600;
 }
 
 button:hover {
     background-color: var(--accent-hover);
+}
+
+.studio-form,
+.studio-filters {
+    margin-block: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.studio-form {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.studio-filters,
+.studio-actions,
+.studio-admin-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.studio-filters {
+    align-items: end;
+}
+
+.studio-filters label {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.studio-filters select,
+.studio-form textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font: inherit;
+    padding: 0.5rem 0.75rem;
+}
+
+.studio-form textarea {
+    resize: vertical;
+}
+
+.studio-admin-row {
+    justify-content: space-between;
+}
+
+.studio-delete {
+    background: transparent;
+    color: #ffb4b4;
+    border: 1px solid #aa5a5a;
+}
+
+.studio-delete:hover {
+    background-color: #502525;
+}
+
+.studio-error {
+    color: #ffb4b4;
+    margin-block: 0.75rem;
 }
