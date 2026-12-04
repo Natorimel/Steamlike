@@ -4,10 +4,10 @@ Steamlike est un catalogue de jeux vidéo. Les fiches présentent la date de sor
 
 ## Fonctionnalités
 
-- **Visiteur** — Parcourir le catalogue et consulter les fiches des jeux, studios, éditeurs et genres.
-- **Utilisateur connecté** — Ajouter ou retirer des jeux de sa liste personnelle, accessible dans son profil.
-- **Éditeur** — Créer, modifier et supprimer les jeux de son éditeur, choisir leur studio et leurs genres et créer un studio.
-- **Administrateur** — Modifier les rôles, rattacher les comptes à un éditeur et gérer les genres, éditeurs et studios.
+- **Visiteur** : Parcourir le catalogue et consulter les fiches des jeux, studios, éditeurs et genres.
+- **Utilisateur connecté** :  Ajouter ou retirer des jeux de sa liste personnelle, accessible dans son profil.
+- **Éditeur** : Créer, modifier et supprimer les jeux de son éditeur, choisir leur studio et leurs genres et créer un studio.
+- **Administrateur** : Modifier les rôles, rattacher les comptes à un éditeur et gérer les genres, éditeurs et studios.
 
 ## Technologies
 
@@ -15,7 +15,7 @@ Node.js 22, Express, Handlebars et CSS. Les données sont stockées dans SQLite 
 
 ## Installation locale
 
-Prérequis — Node.js 22 et npm.
+Prérequis : Node.js 22 et npm.
 
 Sous Windows, crée un fichier `.env` à la racine avec `DATABASE_URL=file:./data/steamlike.db`, puis ouvre PowerShell dans le projet.
 
