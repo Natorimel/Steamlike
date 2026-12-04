@@ -95,6 +95,7 @@ body {
 }
 
 .site-nav a,
+.site-nav .site-nav-logout,
 .site-nav-menu summary {
     display: block;
     padding: var(--space-2) var(--space-3);
@@ -105,6 +106,8 @@ body {
 
 .site-nav a:hover,
 .site-nav a:focus-visible,
+.site-nav .site-nav-logout:hover,
+.site-nav .site-nav-logout:focus-visible,
 .site-nav-menu summary:hover,
 .site-nav-menu[open] summary {
     background-color: var(--border);
@@ -113,9 +116,19 @@ body {
 }
 
 .site-header a:focus-visible,
+.site-nav .site-nav-logout:focus-visible,
 .site-nav-menu summary:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+
+.site-nav li > form {
+    margin-top: 0;
+}
+
+.site-nav .site-nav-logout {
+    background-color: transparent;
+    font-weight: inherit;
 }
 
 .site-nav-menu {

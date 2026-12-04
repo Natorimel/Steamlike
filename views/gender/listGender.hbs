@@ -1,0 +1,19 @@
+<h1>Liste des genres</h1>
+
+{{#if user.isAdmin}}
+    <p><a href="/admin/genders/new">Créer un genre</a></p>
+{{/if}}
+{{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
+
+{{#if genres.length}}
+    <ul>
+        {{#each genres}}
+            <li class="studio-admin-row">
+                <a href="/genders/{{tag_id}}">{{name}}</a>
+                {{#if ../user.isAdmin}}{{> catalogueActions base="/admin/genders" id=tag_id}}{{/if}}
+            </li>
+        {{/each}}
+    </ul>
+{{else}}
+    <p>Aucun genre pour le moment...</p>
+{{/if}}

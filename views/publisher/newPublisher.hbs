@@ -1,7 +1,8 @@
-<h1>Créer un éditeur</h1>
+<h1>{{#if publisher.publisher_id}}Modifier l’éditeur{{else}}Créer un éditeur{{/if}}</h1>
 {{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
 
-<form class="organization-form" method="post" action="/admin/publishers">
+<form class="organization-form" method="post" action="/admin/publishers{{#if publisher.publisher_id}}/{{publisher.publisher_id}}/edit{{/if}}">
+    {{#if publisher.publisher_id}}<input type="hidden" name="fromCatalogue" value="1">{{/if}}
     <label for="publisher-name">Nom</label>
     <input id="publisher-name" name="name" value="{{publisher.name}}" required>
 
@@ -12,7 +13,7 @@
     <input id="publisher-country" name="country" value="{{publisher.country}}">
 
     <div class="organization-actions">
-        <button type="submit">Créer l’éditeur</button>
+        <button type="submit">{{#if publisher.publisher_id}}Enregistrer{{else}}Créer l’éditeur{{/if}}</button>
         <a href="/publishers">Annuler</a>
     </div>
 </form>

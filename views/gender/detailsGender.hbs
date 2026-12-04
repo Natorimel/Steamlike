@@ -1,0 +1,20 @@
+<h1>{{genre.name}}</h1>
+<p>{{genre.description}}</p>
+
+{{#if user.isAdmin}}
+    <p><a href="/admin/genders/{{genre.tag_id}}/edit">Modifier le genre</a></p>
+{{/if}}
+
+<h2>Jeux de ce genre</h2>
+
+{{#if games.length}}
+    <ul>
+        {{#each games}}
+            <li><a href="/games/{{games_id}}">{{title}}</a></li>
+        {{/each}}
+    </ul>
+{{else}}
+    <p>Aucun jeu n’est associé à ce genre.</p>
+{{/if}}
+
+<p><a href="/genders">Retour à la liste des genres</a></p>

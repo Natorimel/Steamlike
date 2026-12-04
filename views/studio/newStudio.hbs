@@ -1,10 +1,10 @@
 <h1>Créer un studio</h1>
 {{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
 
-<form class="organization-form" method="post" action="{{#if fromCatalogue}}/studio/new{{else}}/admin/studios{{/if}}">
+<form class="organization-form" method="post" action="/studio/new">
     {{> studioFields}}
     <div class="organization-actions">
         <button type="submit">Créer le studio</button>
-        <a href="{{#if fromCatalogue}}/studios{{else}}/admin/studios{{/if}}">Annuler</a>
+        <a href="/studios">Annuler</a>
     </div>
 </form>

@@ -1,6 +1,9 @@
 <div class="account">
     <form action="/connexion" method="post">
         <h2>Se connecter</h2>
+        {{#if loginError}}
+            <p class="account-error" role="alert">{{loginError}}</p>
+        {{/if}}
         <p><input type="email" name="email" placeholder="Email" required></p>
         <p><input type="password" name="password" placeholder="Mot de passe" required></p>
         <button type="submit">Se connecter</button>
@@ -8,6 +11,9 @@
 
     <form action="/inscrire" method="post">
         <h2>S'inscrire</h2>
+        {{#if registrationError}}
+            <p class="account-error" role="alert">{{registrationError}}</p>
+        {{/if}}
         <p><input type="text" name="username" placeholder="Pseudo" required></p>
         <p><input type="email" name="email" placeholder="Email" required></p>
         <p><input type="password" name="password" placeholder="Mot de passe" required></p>

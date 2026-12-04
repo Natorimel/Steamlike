@@ -1,0 +1,15 @@
+<h1>{{#if genre.tag_id}}Modifier le genre{{else}}Créer un genre{{/if}}</h1>
+{{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
+
+<form class="organization-form" method="post" action="{{#if genre.tag_id}}/admin/genders/{{genre.tag_id}}/edit{{else}}/admin/genders{{/if}}">
+    <label for="genre-name">Nom</label>
+    <input id="genre-name" name="name" value="{{genre.name}}" required>
+
+    <label for="genre-description">Description</label>
+    <textarea id="genre-description" name="description" rows="5" required>{{genre.description}}</textarea>
+
+    <div class="organization-actions">
+        <button type="submit">{{#if genre.tag_id}}Enregistrer{{else}}Créer le genre{{/if}}</button>
+        <a href="{{#if genre.tag_id}}/genders/{{genre.tag_id}}{{else}}/genders{{/if}}">Annuler</a>
+    </div>
+</form>

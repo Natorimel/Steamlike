@@ -9,7 +9,7 @@
         <p>Genres :</p>
         <ul>
             {{#each tags}}
-                <li>{{this.name}}</li>
+                <li><a href="/genders/{{this.tag_id}}">{{this.name}}</a></li>
             {{/each}}
         </ul>
     {{/if}}

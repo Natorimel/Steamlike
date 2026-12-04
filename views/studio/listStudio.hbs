@@ -2,12 +2,13 @@
 {{#if user.canCreateStudio}}
     <p><a href="/studio/new">Créer un studio</a></p>
 {{/if}}
+{{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
 
 <ul>
     {{#each studios}}
-        <li>
+        <li class="studio-admin-row">
             <a href="/studios/{{studio_id}}">{{name}}</a>
-            {{#if country}}<p>{{country}}</p>{{/if}}
+            {{#if ../user.isAdmin}}{{> catalogueActions base="/admin/studios" id=studio_id}}{{/if}}
         </li>
     {{else}}
         <li>Aucun studio pour le moment.</li>

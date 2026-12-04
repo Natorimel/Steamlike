@@ -23,6 +23,7 @@
                                 <li><a href="/games">Jeux</a></li>
                                 <li><a href="/studios">Studios</a></li>
                                 <li><a href="/publishers">Éditeurs</a></li>
+                                <li><a href="/genders">Genres</a></li>
                             </ul>
                         </details>
                     </li>
@@ -35,6 +36,11 @@
                     {{/if}}
                     {{#if user}}
                         <li><a href="/profils">Mon profil</a></li>
+                        <li>
+                            <form action="/deconnexion" method="post">
+                                <button type="submit" class="site-nav-logout">Déconnexion</button>
+                            </form>
+                        </li>
                     {{else}}
                         <li><a href="/account">Connexion</a></li>
                     {{/if}}

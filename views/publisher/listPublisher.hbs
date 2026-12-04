@@ -2,10 +2,14 @@
 {{#if user.isAdmin}}
     <p><a href="/admin/publishers/new">Créer un éditeur</a></p>
 {{/if}}
+{{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
 
 <ul>
     {{#each publishers}}
-        <li><a href="/publishers/{{publisher_id}}">{{name}}</a></li>
+        <li class="studio-admin-row">
+            <a href="/publishers/{{publisher_id}}">{{name}}</a>
+            {{#if ../user.isAdmin}}{{> catalogueActions base="/admin/publishers" id=publisher_id}}{{/if}}
+        </li>
     {{else}}
         <li>Aucun éditeur pour le moment.</li>
     {{/each}}

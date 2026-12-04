@@ -2,9 +2,9 @@
 {{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
 
 <form class="organization-form" method="post" action="/admin/studios/{{studio.studio_id}}/edit">
-    {{studioFields}}
+    {{> studioFields}}
     <div class="organization-actions">
         <button type="submit">Enregistrer</button>
-        <a href="/admin/studios">Annuler</a>
+        <a href="/studios">Annuler</a>
     </div>
 </form>

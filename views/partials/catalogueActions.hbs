@@ -1,0 +1,8 @@
+<div class="organization-actions">
+    <a href="{{base}}/{{id}}/edit">Modifier</a>
+    <form method="post" action="{{base}}/{{id}}/delete"
+          onsubmit="return confirm('Confirmer la suppression ?')">
+        <input type="hidden" name="fromCatalogue" value="1">
+        <button type="submit">Supprimer</button>
+    </form>
+</div>
