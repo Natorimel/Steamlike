@@ -1,5 +1,13 @@
 <h1>{{game.title}}</h1>
 
+{{#if user.isUser}}
+    {{> addToGameList id=game.games_id isSaved=isSaved source="details"}}
+{{/if}}
+
+{{#if user.isAdmin}}
+    <p><a href="/admin/games/{{game.games_id}}/edit">Modifier le jeu</a></p>
+{{/if}}
+
 <div>
     <p>Sortie le {{game.release}}</p>
     {{!-- Si les information son présente on les affiche --}}

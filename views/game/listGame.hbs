@@ -6,6 +6,9 @@
             <li class="studio-admin-row">
                 <a href="/games/{{games_id}}">{{title}}</a>
                 {{#if canManage}}{{> catalogueActions base="/games" id=games_id}}{{/if}}
+                {{#if ../user.isUser}}
+                    {{> addToGameList id=games_id isSaved=isSaved source="catalogue"}}
+                {{/if}}
             </li>
         {{/each}}
     </ul>

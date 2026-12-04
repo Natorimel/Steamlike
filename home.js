@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { eq, inArray, and } = require("drizzle-orm");
+const { eq, inArray, and, sql } = require("drizzle-orm");
 
 const express = require("express");
 const bodyParser = require("body-parser");
@@ -8,7 +8,7 @@ const session = require("express-session");
 const hbs = require("hbs");
 
 const db = require("./db");
-const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable } = require("./db/schema");
+const { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable, UserGameTable } = require("./db/schema");
 
 const PORT = 3000;
 const viewsDirectory = path.join(__dirname, "views");
@@ -47,6 +47,7 @@ app.use(async (req, res, next) => {
             ...user,
             isPublisher,
             isAdmin,
+            isUser: account?.role === "user",
             canCreateStudio: isAdmin || isPublisher,
         };
     }
@@ -169,7 +170,14 @@ app.get("/profils", requireLogin, async (req, res) => {
                 .where(eq(GameTable.publisher, profile.publisherId));
         }
 
-        res.render("profils", { profile, games });
+        const savedGames = res.locals.user?.isUser
+            ? await db.select({ id: GameTable.games_id, title: GameTable.title })
+                .from(UserGameTable)
+                .innerJoin(GameTable, eq(UserGameTable.gameId, GameTable.games_id))
+                .where(eq(UserGameTable.userId, req.session.user.id))
+                .orderBy(GameTable.title)
+            : [];
+        res.render("profils", { profile, games, savedGames });
     } catch (error) {
         console.error(error);
         res.status(500).send("Impossible de charger le profil");
@@ -181,10 +189,16 @@ app.get("/profils", requireLogin, async (req, res) => {
 app.get("/games", async (req, res) => {
     try {
         const games = await db.select().from(GameTable);
+        const savedGames = res.locals.user?.isUser
+            ? await db.select({ id: UserGameTable.gameId }).from(UserGameTable)
+                .where(eq(UserGameTable.userId, req.session.user.id))
+            : [];
+        const savedIds = new Set(savedGames.map(game => game.id));
         return res.render("game/listGame", {
             games: games.map(game => ({
                 ...game,
                 canManage: res.locals.user?.isPublisher && game.publisher === req.account.publisherId,
+                isSaved: savedIds.has(game.games_id),
             })),
         });
     } catch (error) {
@@ -265,6 +279,45 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
         return res.status(500).send("Unable to save the game.");
     }
 });
+function gameListReturnPath(source, gameId) {
+    if (source === "catalogue") return "/games";
+    if (source === "profile") return "/profils#ma-liste";
+    return `/games/${gameId}`;
+}
+
+app.post("/games/:id/add-to-list", requireLogin, async (req, res) => {
+    if (!res.locals.user?.isUser) return res.sendStatus(403);
+    const gameId = Number(req.params.id);
+    if (!isValidId(gameId)) return res.sendStatus(404);
+
+    const added = await db.transaction(async (tx) => {
+        const [game] = await tx.select({ id: GameTable.games_id })
+            .from(GameTable)
+            .where(eq(GameTable.games_id, gameId));
+        if (!game) return false;
+
+        await tx.insert(UserGameTable)
+            .values({ userId: req.session.user.id, gameId })
+            .onConflictDoNothing();
+        return true;
+    });
+
+    if (!added) return res.sendStatus(404);
+    return res.redirect(303, gameListReturnPath(req.body?.source, gameId));
+});
+
+app.post("/games/:id/remove-from-list", requireLogin, async (req, res) => {
+    if (!res.locals.user?.isUser) return res.sendStatus(403);
+    const gameId = Number(req.params.id);
+    if (!isValidId(gameId)) return res.sendStatus(404);
+
+    await db.delete(UserGameTable).where(and(
+        eq(UserGameTable.userId, req.session.user.id),
+        eq(UserGameTable.gameId, gameId)
+    ));
+
+    return res.redirect(303, gameListReturnPath(req.body?.source, gameId));
+});
 // Page personnelle de l'éditeur
 app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
     try {
@@ -337,6 +390,8 @@ app.post("/games/:id/delete", requireLogin, requirePublisher, async (req, res) =
 
             await tx.delete(GameTagTable)
                 .where(eq(GameTagTable.game_id, game.id));
+            await tx.delete(UserGameTable)
+                .where(eq(UserGameTable.gameId, game.id));
 
             await tx.delete(GameTable).where(ownedGame);
             return true;
@@ -522,6 +577,7 @@ app.get("/games/:id", async (req, res) => {
 
     try {
         const [game] = await db.select({
+            games_id: GameTable.games_id,
             title: GameTable.title,
             release: GameTable.release,
             studio: { id: StudioTable.studio_id, name: StudioTable.name },
@@ -540,7 +596,11 @@ app.get("/games/:id", async (req, res) => {
             .where(eq(GameTagTable.game_id, gameId));
 
         game.release = formatReleaseDate(game.release);
-        return res.render("game/detailsGame", { game, tags });
+        const [savedGame] = res.locals.user?.isUser
+            ? await db.select({ id: UserGameTable.gameId }).from(UserGameTable)
+                .where(and(eq(UserGameTable.userId, req.session.user.id), eq(UserGameTable.gameId, gameId)))
+            : [];
+        return res.render("game/detailsGame", { game, tags, isSaved: Boolean(savedGame) });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ error: "Failed to retrieve game details" });
@@ -965,6 +1025,17 @@ app.post("/admin/studios/:id/delete", async (req, res) => {
 
 // Démarrage du serveur
 
-app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
+db.run(sql`
+    CREATE TABLE IF NOT EXISTS user_game (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, game_id)
+    )
+`).then(() => {
+    app.listen(PORT, () => {
+        console.log(`Server is running on http://localhost:${PORT}`);
+    });
+}).catch((error) => {
+    console.error("Impossible d’initialiser les listes de jeux.", error);
+    process.exitCode = 1;
 });

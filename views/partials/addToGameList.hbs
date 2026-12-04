@@ -1,0 +1,4 @@
+<form action="/games/{{id}}/{{#if isSaved}}remove-from-list{{else}}add-to-list{{/if}}" method="post">
+    <input type="hidden" name="source" value="{{source}}">
+    <button type="submit">{{#if isSaved}}Retirer de ma liste{{else}}Ajouter à ma liste{{/if}}</button>
+</form>

@@ -688,6 +688,12 @@ li form[action$="/delete"] {
     font-size: 0.8rem;
 }
 
+.badge--admin {
+    background-color: #34204d;
+    border-color: #b98bea;
+    color: #e7ceff;
+}
+
 .profil > form {
     justify-self: start;
 }

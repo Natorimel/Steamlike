@@ -1,5 +1,5 @@
 const { sql } = require("drizzle-orm");
-const { sqliteTable, integer, text } = require("drizzle-orm/sqlite-core");
+const { sqliteTable, integer, text, primaryKey } = require("drizzle-orm/sqlite-core");
 
 const GameTable = sqliteTable("games", {
     games_id: integer("id").primaryKey({ autoIncrement: true }),
@@ -51,4 +51,9 @@ const UserTable = sqliteTable("users", {
 
 
 
-module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable };
+const UserGameTable = sqliteTable("user_game", {
+    userId: integer("user_id").notNull().references(() => UserTable.user_id, { onDelete: "cascade" }),
+    gameId: integer("game_id").notNull().references(() => GameTable.games_id, { onDelete: "cascade" }),
+}, (table) => [primaryKey({ columns: [table.userId, table.gameId] })]);
+
+module.exports = { GameTable, StudioTable, PublisherTable, TagTable, GameTagTable, UserTable, UserGameTable };

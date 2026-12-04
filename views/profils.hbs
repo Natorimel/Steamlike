@@ -3,8 +3,12 @@
         <h1>{{profile.username}}</h1>
         <p class="muted">{{profile.email}}</p>
 
-        {{#if profile.publisherId}}
+        {{#if user.isAdmin}}
+            <span class="badge badge--admin">Administrateur</span>
+        {{else if profile.publisherId}}
             <span class="badge">Studio</span>
+        {{else if profile.studioId}}
+            <span class="badge">Éditeur</span>
         {{else}}
             <span class="badge">Joueur</span>
         {{/if}}
@@ -37,6 +41,24 @@
             <h2>Bienvenue</h2>
             <p>Parcours le catalogue pour découvrir des jeux.</p>
             <p><a href="/games">Voir les jeux</a></p>
+        </section>
+    {{/if}}
+
+    {{#if user.isUser}}
+        <section class="profil-card" id="ma-liste">
+            <h2>Ma liste de jeux</h2>
+            <ul>
+                {{#each savedGames}}
+                    <li class="studio-admin-row">
+                        <a href="/games/{{id}}">{{title}}</a>
+                        <div class="organization-actions">
+                            {{> addToGameList id=id isSaved=true source="profile"}}
+                        </div>
+                    </li>
+                {{else}}
+                    <li>Tu n’as encore ajouté aucun jeu.</li>
+                {{/each}}
+            </ul>
         </section>
     {{/if}}
 

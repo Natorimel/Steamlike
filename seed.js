@@ -1,11 +1,14 @@
 
+const { randomBytes } = require("node:crypto");
+const bcrypt = require("bcryptjs");
 const db = require("./db");
 const {
     GameTable,
     StudioTable,
     PublisherTable,
     TagTable,
-    GameTagTable
+    GameTagTable,
+    UserTable
 } = require("./db/schema");
 
 // Studios
@@ -258,6 +261,25 @@ async function seed() {
     });
 
     await db.insert(GameTagTable).values(gameTags);
+
+    // Une relance conserve le compte existant et son mot de passe.
+    const email = "admin@steamlike.test";
+    const password = randomBytes(18).toString("base64url");
+    const [admin] = await db.insert(UserTable)
+        .values({
+            username: "Administrateur",
+            email,
+            password: await bcrypt.hash(password, 10),
+            role: "admin",
+        })
+        .onConflictDoNothing({ target: UserTable.email })
+        .returning({ id: UserTable.user_id });
+
+    if (admin) {
+        console.log("Compte admin de démonstration :", email);
+        console.log("Mot de passe généré :", password);
+    }
+
 
     console.log("Seed terminé !");
     console.log(`${insertedStudios.length} studios ajoutés.`);
