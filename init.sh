@@ -63,13 +63,15 @@ ok "Dépendances installées"
 # contenir un chemin de conteneur (/app/data/...) qui n'existe pas sur la machine.
 if compgen -G "drizzle.config.*" >/dev/null; then
   info "Synchronisation du schéma Drizzle..."
-  # IA
   DATABASE_URL="$LOCAL_DB_URL" npx drizzle-kit push
-  #IA
   ok "Schéma appliqué"
 else
   warn "Aucun drizzle.config.* trouvé"
 fi
+
+info "Insertion des données de test"
+DATABASE_URL="$LOCAL_DB_URL" node seed.js
+ok "Base remplie"
 
 # Lancement
 if $USE_DOCKER; then
