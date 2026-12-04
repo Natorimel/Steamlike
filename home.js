@@ -1,9 +1,10 @@
 const path = require("node:path");
-const { eq, inArray, and, sql } = require("drizzle-orm");
+const { eq, inArray, and, sql } = require("drizzle-orm"); // Importation des fonctions de Drizzle ORM pour construire les requêtes SQL
+
 
 const express = require("express");
 const bodyParser = require("body-parser");
-const bcrypt = require("bcryptjs");
+const bcrypt = require("bcryptjs"); // Importation de bcryptjs pour le hachage et la vérification des mots de passe
 const session = require("express-session");
 const hbs = require("hbs");
 
@@ -16,34 +17,55 @@ const app = express();
 
 app.set("view engine", "hbs");
 app.set("views", viewsDirectory);
+// Enregistrement des composants Handlebars réutilisables (partials)
 hbs.registerPartials(path.join(viewsDirectory, "partials"));
 
+// Mise à disposition des fichiers statiques (CSS, JavaScript, images)
 app.use(express.static(viewsDirectory));
+
+// Récupération et interprétation des données envoyées par les formulaires
 app.use(bodyParser.urlencoded({ extended: true }));
 
+// Configuration de la gestion des sessions utilisateurs
 app.use(session({
-    secret: process.env.SESSION_SECRET || "change-moi-en-dev",
+    secret: process.env.SESSION_SECRET || "change-moi-en-dev", // Clé secrète pour signer les cookies de session
+    // Le cookie de session n’est pas renvoyé si la session n’a pas été modifiée.
     resave: false,
     saveUninitialized: false,
 }));
 
-// Le menu et les routes protégées partagent les droits lus en base.
-app.use(async (req, res, next) => {
+// Middleware permettant de récupérer les droits de l'utilisateur connecté
+// afin de gérer l'affichage du menu et l'accès aux routes protégées
+app.use(async (req, res, next) =>  
+{
+    // Récupération des informations de l'utilisateur connecté depuis la base de données
     const user = req.session.user;
-    if (user) {
-        const [account] = await db.select({
+    // Vérification si l'utilisateur est connecté
+    if (user) 
+    {
+        // Récupération des informations de l'utilisateur depuis la base de données
+        const [account] = await db.select(
+        {
             role: UserTable.role,
             publisherId: PublisherTable.publisher_id,
             publisherName: PublisherTable.name,
         })
             .from(UserTable)
+            // Jointure avec la table PublisherTable pour récupérer les informations de l'éditeur associé à l'utilisateur
             .leftJoin(PublisherTable, eq(UserTable.publisher, PublisherTable.publisher_id))
+            // Filtrage pour ne récupérer que les informations de l'utilisateur connecté
             .where(eq(UserTable.user_id, user.id));
-
+        // Stockage des informations de l'utilisateur dans la requête pour un accès ultérieur
         req.account = account;
+
+        // Détermination des droits de l'utilisateur connecté
         const isPublisher = account?.role === "editeur" && account.publisherId != null;
         const isAdmin = account?.role === "admin";
-        res.locals.user = {
+
+        // Transmission des informations et des permissions aux vues Handlebars
+
+        res.locals.user = 
+        {
             ...user,
             isPublisher,
             isAdmin,
@@ -51,67 +73,91 @@ app.use(async (req, res, next) => {
             canCreateStudio: isAdmin || isPublisher,
         };
     }
-
+    // Passage au middleware ou à la route suivante
     return next();
 });
 
-function requireLogin(req, res, next) {
-    if (!req.session.user) return res.redirect("/account");
+function requireLogin(req, res, next) 
+// Vérifie si l'utilisateur est connecté avant d'accéder à certaines routes
+{
+    if (!req.session.user)
+    {
+        return res.redirect("/account");
+    }
     return next();
 }
 
-function requirePublisher(req, res, next) {
-    if (!res.locals.user?.isPublisher) {
+function requirePublisher(req, res, next) 
+// Vérifie si l'utilisateur connecté est un éditeur avant d'accéder à certaines routes
+{
+    if (!res.locals.user?.isPublisher) 
+    {
         return res.status(403).send("Only accounts linked to a publisher can create games.");
     }
     return next();
 }
 
-function requireAdmin(req, res, next) {
+function requireAdmin(req, res, next) 
+// Vérifie si l'utilisateur connecté est un administrateur avant d'accéder à certaines routes
+{
     if (req.account?.role !== "admin") return res.sendStatus(403);
     return next();
 }
 
-function requireStudioCreator(req, res, next) {
+function requireStudioCreator(req, res, next) 
+// Vérifie si l'utilisateur connecté a les droits pour créer un studio avant d'accéder à certaines routes
+{
     if (!res.locals.user?.canCreateStudio) return res.sendStatus(403);
     return next();
 }
 
-function isValidId(id) {
+function isValidId(id) 
+// Vérifie si l'identifiant fourni est un entier positif sûr
+{
     return Number.isSafeInteger(id) && id > 0;
 }
 
 // Un champ absent ou envoyé plusieurs fois n'est pas une chaîne valide.
-function trimFormField(value) {
-    if (typeof value !== "string") {
+function trimFormField(value) 
+{
+    if (typeof value !== "string") 
+    {
         return "";
     }
     return value.trim();
 }
 
-function formatReleaseDate(date) {
-    // Le fuseau du serveur ne doit pas décaler la date de sortie.
+function formatReleaseDate(date) 
+// Le fuseau du serveur ne doit pas décaler la date de sortie.
+{
     return date?.toLocaleDateString("fr-FR", { timeZone: "UTC" });
 }
 
 // Accueil
 
-app.get("/", async (req, res) => {
+app.get("/", async (req, res) => 
+{
+    // Récupération de tous les jeux depuis la base de données
     const games = await db.select().from(GameTable);
     res.render("home", { games });
 });
 
 // Compte et profil
 
-app.get("/account", (req, res) => {
+app.get("/account", (req, res) => 
+{
     res.render("account");
 });
 
-app.post("/inscrire", async (req, res) => {
+app.post("/inscrire", async (req, res) => 
+{
+    // Récupération des informations du formulaire d'inscription
     const { username, email, password } = req.body;
-    try {
+    try
+    {
+        // Hachage du mot de passe pour le stocker de manière sécurisée dans la base de données
         const hash = await bcrypt.hash(password, 10);
-
+        // Insertion des données dans la table utilisayreur et récupération des informations de l'utilisateur créé
         const [user] = await db.insert(UserTable)
             .values({ username, email, password: hash })
             .returning({
@@ -122,40 +168,57 @@ app.post("/inscrire", async (req, res) => {
 
         req.session.user = user;
         res.redirect("/profils");
-    } catch (error) {
+    } 
+    catch (error)
+    // Si une erreur survient lors de l'inscription (par exemple, email déjà utilisé), on affiche un message d'erreur à l'utilisateur
+    {
         console.error(error);
         res.status(400).render("account", { registrationError: "Inscription impossible (email déjà utilisé ?)" });
     }
 });
 
-app.post("/connexion", async (req, res) => {
+app.post("/connexion", async (req, res) => 
+{
+    // Récupération des informations du formulaire de connexion
     const { email, password } = req.body;
-    try {
+    try 
+    {
+        // Récupération de l'utilisateur correspondant à l'email fourni depuis la base de données
         const [user] = await db.select().from(UserTable).where(eq(UserTable.email, email));
         const ok = user && await bcrypt.compare(password, user.password);
 
-        if (!ok) {
+        if (!ok) 
+        {
             return res.status(401).render("account", { loginError: "Email ou mot de passe incorrect" });
         }
-
+        // Si la connexion est réussie, on stocke les informations de l'utilisateur dans la session et on le redirige vers son profil
         req.session.user = {
-            id: user.user_id,
-            username: user.username,
-            publisher: user.publisher,
-        };
+                                id: user.user_id,
+                                username: user.username,
+                                publisher: user.publisher,
+                            };
         res.redirect("/profils");
-    } catch (error) {
+    } 
+    catch (error) 
+    // Si une erreur survient lors de la connexion (par exemple, problème de base de données), on affiche un message d'erreur à l'utilisateur
+    {
         console.error(error);
         res.status(500).render("account", { loginError: "Erreur serveur" });
     }
 });
 
-app.post("/deconnexion", (req, res) => {
+app.post("/deconnexion", (req, res) => 
+// Déconnexion de l'utilisateur en détruisant la session et redirection vers la page d'accueil
+{
     req.session.destroy(() => res.redirect("/"));
 });
 
-app.get("/profils", requireLogin, async (req, res) => {
-    try {
+app.get("/profils", requireLogin, async (req, res) => 
+{
+    // Affichage du profil unique de l'utilisateur connecté, avec ses informations et les jeux associés à son éditeur (si applicable)
+    try 
+    {
+        // Récupération des informations de l'utilisateur connecté et de son éditeur (si applicable) depuis la base de données
         const [profile] = await db.select({
             username: UserTable.username,
             email: UserTable.email,
@@ -167,19 +230,21 @@ app.get("/profils", requireLogin, async (req, res) => {
             .from(UserTable)
             .leftJoin(PublisherTable, eq(UserTable.publisher, PublisherTable.publisher_id))
             .where(eq(UserTable.user_id, req.session.user.id));
-
-        if (!profile) {
+        // Si il n'y a pas de profil trouvé, on détruit la session et on redirige vers la page de connexion
+        if (!profile) 
+        {
             return req.session.destroy(() => res.redirect("/account"));
         }
-
+        // Récupération des jeux associés à l'éditeur de l'utilisateur connecté (si applicable)
         let games = [];
-        if (profile.publisherId) {
-            games = await db.select().from(GameTable)
-                .where(eq(GameTable.publisher, profile.publisherId));
+        if (profile.publisherId) 
+        {
+            games = await db.select().from(GameTable).where(eq(GameTable.publisher, profile.publisherId));
         }
-
+        // Récupération des jeux sauvegardés par l'utilisateur connecté (si applicable)
         let savedGames = [];
-        if (res.locals.user?.isUser) {
+        if (res.locals.user?.isUser) 
+        {
             savedGames = await db.select({ id: GameTable.games_id, title: GameTable.title })
                 .from(UserGameTable)
                 .innerJoin(GameTable, eq(UserGameTable.gameId, GameTable.games_id))
@@ -187,7 +252,10 @@ app.get("/profils", requireLogin, async (req, res) => {
                 .orderBy(GameTable.title);
         }
         res.render("profils", { profile, games, savedGames });
-    } catch (error) {
+    } 
+    catch (error) 
+    // Si une erreur survient lors du chargement du profil, on affiche un message d'erreur à l'utilisateur
+    {
         console.error(error);
         res.status(500).send("Impossible de charger le profil");
     }
@@ -195,27 +263,38 @@ app.get("/profils", requireLogin, async (req, res) => {
 
 // Catalogue et création de jeux
 
-app.get("/games", async (req, res) => {
-    try {
+app.get("/games", async (req, res) => 
+{
+    try 
+    {
+        // Récupération de tous les jeux depuis la base de données
         const games = await db.select().from(GameTable);
-        const savedIds = new Set();
-        if (res.locals.user?.isUser) {
-            // Une seule requête suffit pour préparer les boutons de tout le catalogue.
+        const savedIds = new Set(); // Ensemble pour stocker les identifiants des jeux sauvegardés par l'utilisateur connecté
+        // Si l'utilisateur est connecté et a le rôle "user", on récupère les jeux sauvegardés par cet utilisateur
+        if (res.locals.user?.isUser) 
+        {
             const savedGames = await db.select({ id: UserGameTable.gameId })
                 .from(UserGameTable)
                 .where(eq(UserGameTable.userId, req.session.user.id));
-            for (const game of savedGames) {
+            for (const game of savedGames) 
+            {
                 savedIds.add(game.id);
             }
         }
-        return res.render("game/listGame", {
-            games: games.map(game => ({
+        return res.render("game/listGame", 
+        {
+            // On mappe les jeux pour ajouter des informations supplémentaires : si l'utilisateur peut gérer le jeu (s'il est éditeur et que le jeu appartient à son éditeur) et si le jeu est sauvegardé par l'utilisateur
+            games: games.map(game => 
+            ({
                 ...game,
                 canManage: res.locals.user?.isPublisher && game.publisher === req.account.publisherId,
                 isSaved: savedIds.has(game.games_id),
             })),
         });
-    } catch (error) {
+    } 
+    catch (error)
+    {
+        // Si une erreur survient lors de la récupération des jeux, on affiche un message d'erreur à l'utilisateur
         console.error(error);
         return res.status(500).json({ error: "Failed to retrieve games" });
     }
@@ -224,33 +303,43 @@ app.get("/games", async (req, res) => {
 // La route du formulaire précède /games/:id pour réserver le chemin /games/new.
 
 app.get("/games/new", requireLogin, requirePublisher, async (req, res) => {
-    try {
+    try 
+    // Récupération des studios et des genres depuis la base de données pour afficher le formulaire de création d'un nouveau jeu
+    {
         const studios = await db.select().from(StudioTable);
         const tags = await db.select().from(TagTable);
         return res.render("game/newGame", { account: req.account, studios, tags });
-    } catch (error) {
+    } 
+    catch (error) 
+    {
         console.error(error);
         return res.status(500).json({ error: "Failed to display the form" });
     }
 });
 
-app.post("/game", requireLogin, requirePublisher, async (req, res) => {
+app.post("/game", requireLogin, requirePublisher, async (req, res) => 
+{
+    // Récupération des données du formulaire de création d'un nouveau jeu
     const { title, release, studio, tags } = req.body ?? {};
+    // Validation et nettoyage des données du formulaire
     const gameTitle = trimFormField(title);
     const releaseDate = new Date(release);
     const studioId = Number(studio);
-    const tagIds = [...new Set([tags ?? []].flat().map(Number))];
+    const tagIds = [...new Set([tags ?? []].flat().map(Number))]; 
 
     // Le contrôle UTC détecte les dates invalides normalisées par JavaScript.
     const validRelease = typeof release === "string" && /^\d{4}-\d{2}-\d{2}$/.test(release) &&
         !Number.isNaN(releaseDate.getTime()) &&
         releaseDate.toISOString().slice(0, 10) === release;
-
-    if (!gameTitle || !validRelease || !isValidId(studioId) || !tagIds.every(isValidId)) {
+    
+    // Vérification de la validité des données du formulaire : titre, date de sortie, studio et genres
+    if (!gameTitle || !validRelease || !isValidId(studioId) || !tagIds.every(isValidId)) 
+    {
         return res.status(400).send("Please check the title, release date, studio, and genres.");
     }
 
-    try {
+    try 
+    {
         // Le jeu et ses genres sont enregistrés dans la même transaction.
         const gameId = await db.transaction(async (tx) => {
             const [selectedStudio] = await tx.select({ id: StudioTable.studio_id })
@@ -259,10 +348,12 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
 
             if (!selectedStudio) return null;
 
-            if (tagIds.length > 0) {
+            if (tagIds.length > 0) 
+            {
                 const selectedTags = await tx.select({ id: TagTable.tag_id })
                     .from(TagTable)
                     .where(inArray(TagTable.tag_id, tagIds));
+
                 if (selectedTags.length !== tagIds.length) return null;
             }
 
@@ -272,18 +363,18 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
                     release: releaseDate,
                     studio: studioId,
                     publisher: req.account.publisherId,
-                })
-                .returning({ id: GameTable.games_id });
+                }).returning({ id: GameTable.games_id });
 
-            if (tagIds.length > 0) {
-                await tx.insert(GameTagTable)
-                    .values(tagIds.map(tagId => ({ game_id: game.id, tag_id: tagId })));
+            if (tagIds.length > 0) 
+            {
+                await tx.insert(GameTagTable).values(tagIds.map(tagId => ({ game_id: game.id, tag_id: tagId })));
             }
 
             return game.id;
         });
 
-        if (gameId === null) {
+        if (gameId === null) 
+        {
             return res.status(400).send("The selected studio or one of the selected genres could not be found.");
         }
         
@@ -294,21 +385,26 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
     }
 });
 // Les formulaires indiquent leur provenance. Le serveur fixe la destination.
-function gameListReturnPath(source, gameId) {
+function gameListReturnPath(source, gameId) 
+{
     if (source === "catalogue") return "/games";
     if (source === "profile") return "/profils#ma-liste";
     return `/games/${gameId}`;
 }
 
-app.post("/games/:id/add-to-list", requireLogin, async (req, res) => {
+app.post("/games/:id/add-to-list", requireLogin, async (req, res) => 
+{
+    // Vérification que l'utilisateur est connecté et a le rôle "user" avant d'ajouter un jeu à sa liste personnelle
     if (!res.locals.user?.isUser) return res.sendStatus(403);
     const gameId = Number(req.params.id);
     if (!isValidId(gameId)) return res.sendStatus(404);
 
-    const added = await db.transaction(async (tx) => {
+    const added = await db.transaction(async (tx) => 
+    {
         const [game] = await tx.select({ id: GameTable.games_id })
             .from(GameTable)
             .where(eq(GameTable.games_id, gameId));
+    
         if (!game) return false;
 
         // La clé utilisateur-jeu évite les doublons en cas de double clic.
@@ -322,7 +418,9 @@ app.post("/games/:id/add-to-list", requireLogin, async (req, res) => {
     return res.redirect(303, gameListReturnPath(req.body?.source, gameId));
 });
 
-app.post("/games/:id/remove-from-list", requireLogin, async (req, res) => {
+app.post("/games/:id/remove-from-list", requireLogin, async (req, res) => 
+{
+    // Vérification que l'utilisateur est connecté et a le rôle "user" avant de supprimer un jeu de sa liste personnelle
     if (!res.locals.user?.isUser) return res.sendStatus(403);
     const gameId = Number(req.params.id);
     if (!isValidId(gameId)) return res.sendStatus(404);
@@ -336,8 +434,10 @@ app.post("/games/:id/remove-from-list", requireLogin, async (req, res) => {
     return res.redirect(303, gameListReturnPath(req.body?.source, gameId));
 });
 // Page personnelle de l'éditeur
-app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
-    try {
+app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => 
+{
+    try 
+    {
         const publisherFilter = eq(GameTable.publisher, req.account.publisherId);
         const games = await db.select({
             games_id: GameTable.games_id,
@@ -361,17 +461,22 @@ app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
             .orderBy(TagTable.name);
 
         const tagsByGame = new Map();
-        for (const { gameId, name } of gameTags) {
+        for (const { gameId, name } of gameTags) 
+        // On regroupe les genres par jeu pour faciliter l'affichage dans la vue
+        {
             if (!tagsByGame.has(gameId)) tagsByGame.set(gameId, []);
             tagsByGame.get(gameId).push({ name });
         }
 
-        const formattedGames = games.map(({ legacyTag, ...game }) => {
+        const formattedGames = games.map(({ legacyTag, ...game }) => 
+        {
             let tags = tagsByGame.get(game.games_id);
             // Les anciens jeux peuvent encore avoir leur genre dans la table games.
-            if (!tags) {
+            if (!tags) 
+            {
                 tags = [];
-                if (legacyTag) {
+                if (legacyTag) 
+                {
                     tags.push(legacyTag);
                 }
             }
@@ -379,7 +484,9 @@ app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
         });
 
         return res.render("game/myGames", { games: formattedGames });
-    } catch (error) {
+    } 
+    catch (error) 
+    {
         console.error(error);
         return res.status(500).send("Unable to load the publisher's games.");
     }
@@ -515,30 +622,34 @@ app.post("/games/:id/edit", requireLogin, requirePublisher, async (req, res) => 
     const releaseDate = new Date(release);
     const studioId = Number(studio);
     const tagIds = [...new Set([tags ?? []].flat().map(Number))];
-
+    // Le contrôle UTC détecte les dates invalides normalisées par JavaScript.
     const validRelease =
         typeof release === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(release) &&
         !Number.isNaN(releaseDate.getTime()) &&
         releaseDate.toISOString().slice(0, 10) === release;
 
-    if (!gameTitle || !validRelease || !isValidId(studioId) || !tagIds.every(isValidId)) {
+    // Vérification de la validité des données du formulaire : titre, date de sortie, studio et genres
+    if (!gameTitle || !validRelease || !isValidId(studioId) || !tagIds.every(isValidId)) 
+    {
         return res.status(400).send("Please check the title, release date, studio, and genres.");
     }
-
+    // On vérifie que le jeu appartient bien à l'éditeur connecté avant de le modifier.
     const ownedGame = and(
         eq(GameTable.games_id, gameId),
         eq(GameTable.publisher, req.account.publisherId)
     );
 
-    try {
+    try 
+{
         const result = await db.transaction(async (tx) => 
         {
             const [selectedStudio] = await tx.select({ id: StudioTable.studio_id })
                 .from(StudioTable)
                 .where(eq(StudioTable.studio_id, studioId));
 
-            if (!selectedStudio) {
+            if (!selectedStudio) 
+            {
                 return "invalid-selection";
             }
 
@@ -597,10 +708,12 @@ app.post("/games/:id/edit", requireLogin, requirePublisher, async (req, res) => 
 });
 
 
-app.get("/games/:id", async (req, res) => {
+app.get("/games/:id", async (req, res) => 
+{
     const gameId = Number(req.params.id);
 
-    try {
+    try 
+    {
         const [game] = await db.select({
             games_id: GameTable.games_id,
             title: GameTable.title,
@@ -629,12 +742,15 @@ app.get("/games/:id", async (req, res) => {
             isSaved = Boolean(savedGame);
         }
         return res.render("game/detailsGame", { game, tags, isSaved });
-    } catch (error) {
+    } 
+    catch (error) 
+    {
         console.error(error);
         return res.status(500).json({ error: "Failed to retrieve game details" });
     }
 });
-async function loadStudioDirectory() {
+async function loadStudioDirectory() 
+{
     const studios = await db.select().from(StudioTable);
     const collator = new Intl.Collator("fr", { sensitivity: "base" });
     return { studios: studios.sort((a, b) => collator.compare(a.name, b.name)) };
@@ -642,16 +758,21 @@ async function loadStudioDirectory() {
 
 app.get("/studios", async (req, res) => 
 {
-    return res.render("studio/listStudio", await loadStudioDirectory());
+    return res.render("studio/listStudio", await loadStudioDirectory()); // On charge la liste des studios et on les passe à la vue pour affichage
 });
-app.get("/studio/new", requireLogin, requireStudioCreator, (req, res) => {
+app.get("/studio/new", requireLogin, requireStudioCreator, (req, res) => 
+{
     return res.render("studio/newStudio");
 });
 
-app.post("/studio/new", requireLogin, requireStudioCreator, async (req, res) => {
+app.post("/studio/new", requireLogin, requireStudioCreator, async (req, res) => 
+{
     const studio = readOrganizationForm(req.body);
-    if (!studio.name || !studio.description) {
-        return res.status(400).render("studio/newStudio", {
+    if (!studio.name || !studio.description) 
+    // Si le nom ou la description du studio n'est pas renseigné, on renvoie un message d'erreur à l'utilisateur et on réaffiche le formulaire avec les données précédemment saisies
+    {
+        return res.status(400).render("studio/newStudio", 
+        {
             studio,
             error: "Renseigne le nom et la description.",
         });
@@ -661,27 +782,31 @@ app.post("/studio/new", requireLogin, requireStudioCreator, async (req, res) => 
     return res.redirect(303, "/studios");
 });
 
-app.get("/studios/:id", async (req, res) => {
+app.get("/studios/:id", async (req, res) => 
+{
     const studioId = Number(req.params.id);
-    if (!isValidId(studioId)) {
+    if (!isValidId(studioId)) 
+    {
         return res.sendStatus(404);
     }
-    const [studio] = await db.select().from(StudioTable)
-        .where(eq(StudioTable.studio_id, studioId));
-    if (!studio) {
+    const [studio] = await db.select().from(StudioTable).where(eq(StudioTable.studio_id, studioId));
+    if (!studio) 
+    {
         return res.sendStatus(404);
     }
-    const games = await db.select({ games_id: GameTable.games_id, title: GameTable.title })
-        .from(GameTable).where(eq(GameTable.studio, studioId));
+    const games = await db.select({ games_id: GameTable.games_id, title: GameTable.title }).from(GameTable).where(eq(GameTable.studio, studioId));
+
     return res.render("studio/detailsStudio", { studio, games });
 });
 
-app.get("/publishers", async (req, res) => {
+app.get("/publishers", async (req, res) => 
+{
     const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
     return res.render("publisher/listPublisher", { publishers });
 });
 
-app.get("/publishers/:id", async (req, res) => {
+app.get("/publishers/:id", async (req, res) =>
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -698,16 +823,19 @@ app.get("/publishers/:id", async (req, res) => {
 
 // Genres
 
-app.get("/genders", async (req, res) => {
+app.get("/genders", async (req, res) => 
+{
     return renderGenreList(res);
 });
 
-async function renderGenreList(res, error) {
+async function renderGenreList(res, error) 
+{
     const genres = await db.select().from(TagTable).orderBy(TagTable.name);
     return res.render("gender/listGender", { genres, error });
 }
 
-app.get("/genders/:id", async (req, res) => {
+app.get("/genders/:id", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -733,16 +861,20 @@ app.get("/genders/:id", async (req, res) => {
 
 app.use("/admin", requireLogin, requireAdmin);
 
-app.get("/admin/genders/new", (req, res) => {
+app.get("/admin/genders/new", (req, res) => 
+{
     return res.render("gender/genderForm");
 });
 
-app.post("/admin/genders", async (req, res) => {
+app.post("/admin/genders", async (req, res) => 
+{
     const { name, description } = readOrganizationForm(req.body);
     const genre = { name, description };
 
-    if (!name || !description) {
-        return res.status(400).render("gender/genderForm", {
+    if (!name || !description) 
+    {
+        return res.status(400).render("gender/genderForm", 
+        {
             genre,
             error: "Renseigne le nom et la description.",
         });
@@ -752,7 +884,8 @@ app.post("/admin/genders", async (req, res) => {
     return res.redirect(303, "/genders");
 });
 
-app.get("/admin/genders/:id/edit", async (req, res) => {
+app.get("/admin/genders/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -763,7 +896,8 @@ app.get("/admin/genders/:id/edit", async (req, res) => {
     return res.render("gender/genderForm", { genre });
 });
 
-app.post("/admin/genders/:id/edit", async (req, res) => {
+app.post("/admin/genders/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -784,7 +918,8 @@ app.post("/admin/genders/:id/edit", async (req, res) => {
     return res.redirect(303, `/genders/${updated.id}`);
 });
 
-app.post("/admin/genders/:id/delete", async (req, res) => {
+app.post("/admin/genders/:id/delete", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -808,14 +943,16 @@ app.post("/admin/genders/:id/delete", async (req, res) => {
         return "deleted";
     });
 
-    if (result === "linked") {
+    if (result === "linked") 
+    {
         return renderGenreList(res.status(409), "Retire ce genre des jeux associés avant de le supprimer.");
     }
     if (result === "not-found") return res.sendStatus(404);
     return res.redirect(303, "/genders");
 });
 
-app.get("/admin/users", async (req, res) => {
+app.get("/admin/users", async (req, res) => 
+{
     const users = await db.select({
         id: UserTable.user_id,
         username: UserTable.username,
@@ -847,7 +984,8 @@ app.get("/admin/users", async (req, res) => {
     return res.render("admin/listUser", { users: userRows });
 });
 
-app.post("/admin/users/:id/role", async (req, res) => {
+app.post("/admin/users/:id/role", async (req, res) => 
+{
     const id = Number(req.params.id);
     const role = req.body?.role;
 
@@ -868,7 +1006,8 @@ app.post("/admin/users/:id/role", async (req, res) => {
         }
     }
 
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => 
+    {
         if (publisherId !== null) {
             const [publisher] = await tx.select({ id: PublisherTable.publisher_id })
                 .from(PublisherTable)
@@ -882,11 +1021,12 @@ app.post("/admin/users/:id/role", async (req, res) => {
             .where(eq(UserTable.user_id, id))
             .returning({ id: UserTable.user_id });
 
-        if (!updated) return "user-not-found";
+        if (!updated) return "user-not-found"; // L’utilisateur n’existe plus.
         return "updated";
     });
 
-    if (result === "publisher-not-found") {
+    if (result === "publisher-not-found") 
+    {
         return res.status(400).send("Cet éditeur n’existe plus.");
     }
     if (result === "user-not-found") return res.sendStatus(404);
@@ -894,28 +1034,34 @@ app.post("/admin/users/:id/role", async (req, res) => {
     return res.redirect(303, "/admin/users");
 });
 
-function readOrganizationForm(body = {}) {
-    return {
+function readOrganizationForm(body = {})
+{
+    return
+ {
         name: trimFormField(body.name),
         description: trimFormField(body.description),
         country: trimFormField(body.country) || null,
     };
 }
 
-app.get("/admin/publishers", async (req, res) => {
+app.get("/admin/publishers", async (req, res) => 
+{
     const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
     return res.render("admin/managePublisher", { publishers });
 });
 
-app.get("/admin/publishers/new", (req, res) => {
+app.get("/admin/publishers/new", (req, res) => 
+{
     return res.render("publisher/newPublisher");
 });
 
-app.post("/admin/publishers", async (req, res) => {
+app.post("/admin/publishers", async (req, res) => 
+{
     const publisher = readOrganizationForm(req.body);
 
     if (!publisher.name || !publisher.description) {
-        return res.status(400).render("publisher/newPublisher", {
+        return res.status(400).render("publisher/newPublisher",
+     {
             publisher,
             error: "Renseigne le nom et la description.",
         });
@@ -925,25 +1071,34 @@ app.post("/admin/publishers", async (req, res) => {
     return res.redirect(303, "/publishers");
 });
 
-app.get("/admin/publishers/:id/edit", async (req, res) => {
+app.get("/admin/publishers/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
+
     if (!isValidId(id)) return res.sendStatus(404);
 
     const [publisher] = await db.select().from(PublisherTable)
         .where(eq(PublisherTable.publisher_id, id));
+
     if (!publisher) return res.sendStatus(404);
+
     return res.render("publisher/newPublisher", { publisher });
 });
 
-app.post("/admin/publishers/:id/edit", async (req, res) => {
+app.post("/admin/publishers/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
     const publisher = readOrganizationForm(req.body);
     const fromCatalogue = req.body?.fromCatalogue === "1";
 
     if (!isValidId(id)) return res.sendStatus(400);
-    if (!publisher.name || !publisher.description) {
+
+    if (!publisher.name || !publisher.description) 
+    {
         if (!fromCatalogue) return res.sendStatus(400);
-        return res.status(400).render("publisher/newPublisher", {
+
+        return res.status(400).render("publisher/newPublisher",
+        {
             publisher: { ...publisher, publisher_id: id },
             error: "Renseigne le nom et la description.",
         });
@@ -955,28 +1110,34 @@ app.post("/admin/publishers/:id/edit", async (req, res) => {
         .returning({ id: PublisherTable.publisher_id });
 
     if (!updated) return res.sendStatus(404);
-    if (fromCatalogue) {
+
+    if (fromCatalogue) 
+    {
         return res.redirect(303, "/publishers");
     }
     return res.redirect(303, "/admin/publishers");
 });
 
-app.post("/admin/publishers/:id/delete", async (req, res) => {
+app.post("/admin/publishers/:id/delete", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(400);
 
     // La suppression et la vérification des rattachements restent dans la même transaction.
-    const result = await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => 
+    {
         const [linkedUser] = await tx.select({ id: UserTable.user_id })
             .from(UserTable)
             .where(eq(UserTable.publisher, id))
             .limit(1);
+
         if (linkedUser) return "linked";
 
         const [linkedGame] = await tx.select({ id: GameTable.games_id })
             .from(GameTable)
             .where(eq(GameTable.publisher, id))
             .limit(1);
+
         if (linkedGame) return "linked";
 
         const [deleted] = await tx.delete(PublisherTable)
@@ -984,11 +1145,14 @@ app.post("/admin/publishers/:id/delete", async (req, res) => {
             .returning({ id: PublisherTable.publisher_id });
 
         if (!deleted) return "not-found";
+
         return "deleted";
     });
 
-    if (result === "linked") {
-        if (req.body?.fromCatalogue === "1") {
+    if (result === "linked") 
+    {
+        if (req.body?.fromCatalogue === "1") 
+        {
             const publishers = await db.select().from(PublisherTable).orderBy(PublisherTable.name);
             return res.status(409).render("publisher/listPublisher", {
                 publishers,
@@ -999,13 +1163,15 @@ app.post("/admin/publishers/:id/delete", async (req, res) => {
     }
     if (result === "not-found") return res.sendStatus(404);
 
-    if (req.body?.fromCatalogue === "1") {
+    if (req.body?.fromCatalogue === "1") 
+    {
         return res.redirect(303, "/publishers");
     }
     return res.redirect(303, "/admin/publishers");
 });
 
-app.get("/admin/studios/:id/edit", async (req, res) => {
+app.get("/admin/studios/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(404);
 
@@ -1015,12 +1181,14 @@ app.get("/admin/studios/:id/edit", async (req, res) => {
     return res.render("studio/editStudio", { studio });
 });
 
-app.post("/admin/studios/:id/edit", async (req, res) => {
+app.post("/admin/studios/:id/edit", async (req, res) => 
+{
     const id = Number(req.params.id);
     const studio = readOrganizationForm(req.body);
     if (!isValidId(id)) return res.sendStatus(400);
     if (!studio.name || !studio.description) {
-        return res.status(400).render("studio/editStudio", {
+        return res.status(400).render("studio/editStudio", 
+        {
             studio: { ...studio, studio_id: id },
             error: "Renseigne le nom et la description.",
         });
@@ -1032,10 +1200,12 @@ app.post("/admin/studios/:id/edit", async (req, res) => {
         .returning({ id: StudioTable.studio_id });
 
     if (!updated) return res.sendStatus(404);
+
     return res.redirect(303, "/studios");
 });
 
-app.post("/admin/studios/:id/delete", async (req, res) => {
+app.post("/admin/studios/:id/delete", async (req, res) => 
+{
     const id = Number(req.params.id);
     if (!isValidId(id)) return res.sendStatus(400);
 
@@ -1053,7 +1223,8 @@ app.post("/admin/studios/:id/delete", async (req, res) => {
         return "deleted";
     });
 
-    if (result === "linked") {
+    if (result === "linked") 
+    {
         return res.status(409).render("studio/listStudio", {
             ...await loadStudioDirectory(),
             error: "Réattribue les jeux de ce studio avant de le supprimer.",
