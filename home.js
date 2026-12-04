@@ -1036,8 +1036,7 @@ app.post("/admin/users/:id/role", async (req, res) =>
 
 function readOrganizationForm(body = {})
 {
-    return
- {
+    return {
         name: trimFormField(body.name),
         description: trimFormField(body.description),
         country: trimFormField(body.country) || null,
