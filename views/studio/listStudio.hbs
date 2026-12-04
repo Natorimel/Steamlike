@@ -1,6 +1,7 @@
 <h1>Liste des studios</h1>
-
-{{> studioFilters action="/studios"}}
+{{#if user.canCreateStudio}}
+    <p><a href="/studio/new">Créer un studio</a></p>
+{{/if}}
 
 <ul>
     {{#each studios}}
@@ -9,6 +10,6 @@
             {{#if country}}<p>{{country}}</p>{{/if}}
         </li>
     {{else}}
-        <li>{{#if hasCountryFilter}}Aucun studio pour ce pays.{{else}}Aucun studio pour le moment.{{/if}}</li>
+        <li>Aucun studio pour le moment.</li>
     {{/each}}
 </ul>

@@ -1,0 +1,18 @@
+<h1>Créer un éditeur</h1>
+{{#if error}}<p class="organization-error" role="alert">{{error}}</p>{{/if}}
+
+<form class="organization-form" method="post" action="/admin/publishers">
+    <label for="publisher-name">Nom</label>
+    <input id="publisher-name" name="name" value="{{publisher.name}}" required>
+
+    <label for="publisher-description">Description</label>
+    <textarea id="publisher-description" name="description" rows="5" required>{{publisher.description}}</textarea>
+
+    <label for="publisher-country">Pays</label>
+    <input id="publisher-country" name="country" value="{{publisher.country}}">
+
+    <div class="organization-actions">
+        <button type="submit">Créer l’éditeur</button>
+        <a href="/publishers">Annuler</a>
+    </div>
+</form>

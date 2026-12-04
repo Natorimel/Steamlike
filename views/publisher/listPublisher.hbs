@@ -1,4 +1,7 @@
 <h1>Liste des éditeurs</h1>
+{{#if user.isAdmin}}
+    <p><a href="/admin/publishers/new">Créer un éditeur</a></p>
+{{/if}}
 
 <ul>
     {{#each publishers}}

@@ -172,8 +172,7 @@ button:hover {
     background-color: var(--accent-hover);
 }
 
-.studio-form,
-.studio-filters {
+.organization-form {
     margin-block: 1rem;
     padding: 1rem;
     border: 1px solid var(--border);
@@ -181,13 +180,12 @@ button:hover {
     background: var(--surface);
 }
 
-.studio-form {
+.organization-form {
     display: grid;
     gap: 0.5rem;
 }
 
-.studio-filters,
-.studio-actions,
+.organization-actions,
 .studio-admin-row {
     display: flex;
     flex-wrap: wrap;
@@ -195,17 +193,7 @@ button:hover {
     gap: 0.75rem;
 }
 
-.studio-filters {
-    align-items: end;
-}
-
-.studio-filters label {
-    display: grid;
-    gap: 0.25rem;
-}
-
-.studio-filters select,
-.studio-form textarea {
+.organization-form textarea {
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -214,7 +202,7 @@ button:hover {
     padding: 0.5rem 0.75rem;
 }
 
-.studio-form textarea {
+.organization-form textarea {
     resize: vertical;
 }
 
@@ -232,7 +220,7 @@ button:hover {
     background-color: #502525;
 }
 
-.studio-error {
+.organization-error {
     color: #ffb4b4;
     margin-block: 0.75rem;
 }

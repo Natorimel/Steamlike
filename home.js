@@ -41,10 +41,13 @@ app.use(async (req, res, next) => {
             .where(eq(UserTable.user_id, user.id));
 
         req.account = account;
+        const isPublisher = account?.role === "editeur" && account.publisherId != null;
+        const isAdmin = account?.role === "admin";
         res.locals.user = {
             ...user,
-            isPublisher: account?.role === "editeur" && account.publisherId != null,
-            isAdmin: account?.role === "admin",
+            isPublisher,
+            isAdmin,
+            canCreateStudio: isAdmin || isPublisher,
         };
     }
 
@@ -65,6 +68,11 @@ function requirePublisher(req, res, next) {
 
 function requireAdmin(req, res, next) {
     if (req.account?.role !== "admin") return res.sendStatus(403);
+    return next();
+}
+
+function requireStudioCreator(req, res, next) {
+    if (!res.locals.user?.canCreateStudio) return res.sendStatus(403);
     return next();
 }
 
@@ -91,20 +99,12 @@ app.get("/account", (req, res) => {
 });
 
 app.post("/inscrire", async (req, res) => {
-    const { username, email, password, publisher_name, publisher_description } = req.body;
+    const { username, email, password } = req.body;
     try {
         const hash = await bcrypt.hash(password, 10);
 
-        let publisherId = null;
-        if (publisher_name && publisher_name.trim() !== "") {
-            const [publisher] = await db.insert(PublisherTable)
-                .values({ name: publisher_name.trim(), description: publisher_description || "" })
-                .returning({ id: PublisherTable.publisher_id });
-            publisherId = publisher.id;
-        }
-
         const [user] = await db.insert(UserTable)
-            .values({ username, email, password: hash, publisher: publisherId })
+            .values({ username, email, password: hash })
             .returning({
                 id: UserTable.user_id,
                 username: UserTable.username,
@@ -541,36 +541,22 @@ app.get("/games/:id", async (req, res) => {
         return res.status(500).json({ error: "Failed to retrieve game details" });
     }
 });
-async function loadStudioDirectory(query) {
+async function loadStudioDirectory() {
     const studios = await db.select().from(StudioTable);
     const collator = new Intl.Collator("fr", { sensitivity: "base" });
-    const sort = ["name-desc", "country"].includes(query.sort) ? query.sort : "name-asc";
-    const countries = [...new Set(studios.map(studio => studio.country).filter(Boolean))]
-        .sort(collator.compare);
-    const country = countries.includes(query.country) ? query.country : "";
-    const visibleStudios = country ? studios.filter(studio => studio.country === country) : studios;
-
-    visibleStudios.sort((a, b) => {
-        const byName = collator.compare(a.name, b.name);
-        if (sort === "name-desc") return -byName;
-        if (sort === "country") {
-            if (!a.country || !b.country) return Number(!a.country) - Number(!b.country) || byName;
-            return collator.compare(a.country, b.country) || byName;
-        }
-        return byName;
-    });
-
-    return {
-        studios: visibleStudios,
-        countries: countries.map(name => ({ name, selected: name === country })),
-        hasCountryFilter: Boolean(country),
-        sortByNameDesc: sort === "name-desc",
-        sortByCountry: sort === "country",
-    };
+    return { studios: studios.sort((a, b) => collator.compare(a.name, b.name)) };
 }
 
 app.get("/studios", async (req, res) => {
-    return res.render("studio/listStudio", await loadStudioDirectory(req.query));
+    return res.render("studio/listStudio", await loadStudioDirectory());
+});
+
+app.get("/studio/new", requireLogin, requireStudioCreator, (req, res) => {
+    return res.render("studio/newStudio", { fromCatalogue: true });
+});
+
+app.post("/studio/new", requireLogin, requireStudioCreator, (req, res) => {
+    return createStudio(req, res, true);
 });
 
 app.get("/studios/:id", async (req, res) => {
@@ -701,15 +687,22 @@ app.get("/admin/publishers", async (req, res) => {
     return res.render("admin/managePublisher", { publishers });
 });
 
+app.get("/admin/publishers/new", (req, res) => {
+    return res.render("publisher/newPublisher");
+});
+
 app.post("/admin/publishers", async (req, res) => {
     const publisher = readOrganizationForm(req.body);
 
     if (!publisher.name || !publisher.description) {
-        return res.status(400).send("Renseigne le nom et la description.");
+        return res.status(400).render("publisher/newPublisher", {
+            publisher,
+            error: "Renseigne le nom et la description.",
+        });
     }
 
     await db.insert(PublisherTable).values(publisher);
-    return res.redirect(303, "/admin/users");
+    return res.redirect(303, "/publishers");
 });
 
 app.post("/admin/publishers/:id/edit", async (req, res) => {
@@ -763,21 +756,29 @@ app.post("/admin/publishers/:id/delete", async (req, res) => {
 });
 
 app.get("/admin/studios", async (req, res) => {
-    return res.render("studio/manageStudio", await loadStudioDirectory(req.query));
+    return res.render("studio/manageStudio", await loadStudioDirectory());
 });
 
 app.get("/admin/studios/new", (req, res) => {
     return res.render("studio/newStudio");
 });
 
-app.post("/admin/studios", async (req, res) => {
+async function createStudio(req, res, fromCatalogue = false) {
     const studio = readOrganizationForm(req.body);
     if (!studio.name || !studio.description) {
-        return res.status(400).render("studio/newStudio", { studio, error: "Renseigne le nom et la description." });
+        return res.status(400).render("studio/newStudio", {
+            studio,
+            fromCatalogue,
+            error: "Renseigne le nom et la description.",
+        });
     }
 
     await db.insert(StudioTable).values(studio);
-    return res.redirect(303, "/admin/studios");
+    return res.redirect(303, fromCatalogue ? "/studios" : "/admin/studios");
+}
+
+app.post("/admin/studios", (req, res) => {
+    return createStudio(req, res);
 });
 
 app.get("/admin/studios/:id/edit", async (req, res) => {
@@ -829,7 +830,7 @@ app.post("/admin/studios/:id/delete", async (req, res) => {
 
     if (result === "linked") {
         return res.status(409).render("studio/manageStudio", {
-            ...await loadStudioDirectory(req.query),
+            ...await loadStudioDirectory(),
             error: "Réattribue les jeux de ce studio avant de le supprimer.",
         });
     }
