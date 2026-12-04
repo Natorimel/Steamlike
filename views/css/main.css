@@ -517,6 +517,7 @@ li form[action$="/delete"] {
 .studio-form,
 .studio-filters {
     padding: var(--space-4);
+}
 .organization-form {
     margin-block: 1rem;
     padding: 1rem;
@@ -558,6 +559,7 @@ li form[action$="/delete"] {
 
 .organization-form textarea {
     resize: vertical;
+}
 .studio-filters {
     align-items: end;
 }
@@ -588,6 +590,7 @@ li form[action$="/delete"] {
 .organization-error {
     color: #ffb4b4;
     margin-block: 0.75rem;
+}
 .studio-error {
     color: var(--danger);
 }

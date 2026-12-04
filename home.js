@@ -547,10 +547,11 @@ async function loadStudioDirectory() {
     return { studios: studios.sort((a, b) => collator.compare(a.name, b.name)) };
 }
 
-app.get("/studios", async (req, res) => {
-    return res.render("studio/listStudio", await loadStudioDirectory());
+app.get("/studios", async (req, res) => 
+{
+    const studios = await db.select().from(StudioTable);
+    return res.render("studio/listStudio", { studios });
 });
-
 app.get("/studio/new", requireLogin, requireStudioCreator, (req, res) => {
     return res.render("studio/newStudio", { fromCatalogue: true });
 });
