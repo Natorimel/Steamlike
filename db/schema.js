@@ -44,13 +44,11 @@ const UserTable = sqliteTable("users", {
     user_id: integer("id").primaryKey({ autoIncrement: true }),
     username: text("username").notNull(),
     email: text("email").notNull().unique(),
-    password: text("password").notNull(), // MPD crypté en sha256
-    publisher: integer("publisher_id").references(() => PublisherTable.publisher_id), // Si c'est un éditeur
+    password: text("password").notNull(), // Empreinte du mot de passe calculée avec bcrypt.
+    publisher: integer("publisher_id").references(() => PublisherTable.publisher_id),
     role: text("role").notNull().default("user"),
 });
-
-
-
+// Une ligne par jeu enregistré dans la liste d’un utilisateur.
 const UserGameTable = sqliteTable("user_game", {
     userId: integer("user_id").notNull().references(() => UserTable.user_id, { onDelete: "cascade" }),
     gameId: integer("game_id").notNull().references(() => GameTable.games_id, { onDelete: "cascade" }),

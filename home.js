@@ -81,6 +81,14 @@ function isValidId(id) {
     return Number.isSafeInteger(id) && id > 0;
 }
 
+// Un champ absent ou envoyé plusieurs fois n'est pas une chaîne valide.
+function trimFormField(value) {
+    if (typeof value !== "string") {
+        return "";
+    }
+    return value.trim();
+}
+
 function formatReleaseDate(date) {
     // Le fuseau du serveur ne doit pas décaler la date de sortie.
     return date?.toLocaleDateString("fr-FR", { timeZone: "UTC" });
@@ -170,13 +178,14 @@ app.get("/profils", requireLogin, async (req, res) => {
                 .where(eq(GameTable.publisher, profile.publisherId));
         }
 
-        const savedGames = res.locals.user?.isUser
-            ? await db.select({ id: GameTable.games_id, title: GameTable.title })
+        let savedGames = [];
+        if (res.locals.user?.isUser) {
+            savedGames = await db.select({ id: GameTable.games_id, title: GameTable.title })
                 .from(UserGameTable)
                 .innerJoin(GameTable, eq(UserGameTable.gameId, GameTable.games_id))
                 .where(eq(UserGameTable.userId, req.session.user.id))
-                .orderBy(GameTable.title)
-            : [];
+                .orderBy(GameTable.title);
+        }
         res.render("profils", { profile, games, savedGames });
     } catch (error) {
         console.error(error);
@@ -189,11 +198,16 @@ app.get("/profils", requireLogin, async (req, res) => {
 app.get("/games", async (req, res) => {
     try {
         const games = await db.select().from(GameTable);
-        const savedGames = res.locals.user?.isUser
-            ? await db.select({ id: UserGameTable.gameId }).from(UserGameTable)
-                .where(eq(UserGameTable.userId, req.session.user.id))
-            : [];
-        const savedIds = new Set(savedGames.map(game => game.id));
+        const savedIds = new Set();
+        if (res.locals.user?.isUser) {
+            // Une seule requête suffit pour préparer les boutons de tout le catalogue.
+            const savedGames = await db.select({ id: UserGameTable.gameId })
+                .from(UserGameTable)
+                .where(eq(UserGameTable.userId, req.session.user.id));
+            for (const game of savedGames) {
+                savedIds.add(game.id);
+            }
+        }
         return res.render("game/listGame", {
             games: games.map(game => ({
                 ...game,
@@ -222,7 +236,7 @@ app.get("/games/new", requireLogin, requirePublisher, async (req, res) => {
 
 app.post("/game", requireLogin, requirePublisher, async (req, res) => {
     const { title, release, studio, tags } = req.body ?? {};
-    const gameTitle = typeof title === "string" ? title.trim() : "";
+    const gameTitle = trimFormField(title);
     const releaseDate = new Date(release);
     const studioId = Number(studio);
     const tagIds = [...new Set([tags ?? []].flat().map(Number))];
@@ -279,6 +293,7 @@ app.post("/game", requireLogin, requirePublisher, async (req, res) => {
         return res.status(500).send("Unable to save the game.");
     }
 });
+// Les formulaires indiquent leur provenance. Le serveur fixe la destination.
 function gameListReturnPath(source, gameId) {
     if (source === "catalogue") return "/games";
     if (source === "profile") return "/profils#ma-liste";
@@ -296,6 +311,7 @@ app.post("/games/:id/add-to-list", requireLogin, async (req, res) => {
             .where(eq(GameTable.games_id, gameId));
         if (!game) return false;
 
+        // La clé utilisateur-jeu évite les doublons en cas de double clic.
         await tx.insert(UserGameTable)
             .values({ userId: req.session.user.id, gameId })
             .onConflictDoNothing();
@@ -311,6 +327,7 @@ app.post("/games/:id/remove-from-list", requireLogin, async (req, res) => {
     const gameId = Number(req.params.id);
     if (!isValidId(gameId)) return res.sendStatus(404);
 
+    // Le même jeu peut figurer dans plusieurs listes personnelles.
     await db.delete(UserGameTable).where(and(
         eq(UserGameTable.userId, req.session.user.id),
         eq(UserGameTable.gameId, gameId)
@@ -349,12 +366,17 @@ app.get("/games/my-games", requireLogin, requirePublisher, async (req, res) => {
             tagsByGame.get(gameId).push({ name });
         }
 
-        // Les anciens jeux peuvent encore avoir leur genre dans la table games.
-        const formattedGames = games.map(({ legacyTag, ...game }) => ({
-            ...game,
-            release: formatReleaseDate(game.release),
-            tags: tagsByGame.get(game.games_id) ?? (legacyTag ? [legacyTag] : []),
-        }));
+        const formattedGames = games.map(({ legacyTag, ...game }) => {
+            let tags = tagsByGame.get(game.games_id);
+            // Les anciens jeux peuvent encore avoir leur genre dans la table games.
+            if (!tags) {
+                tags = [];
+                if (legacyTag) {
+                    tags.push(legacyTag);
+                }
+            }
+            return { ...game, release: formatReleaseDate(game.release), tags };
+        });
 
         return res.render("game/myGames", { games: formattedGames });
     } catch (error) {
@@ -402,7 +424,10 @@ app.post("/games/:id/delete", requireLogin, requirePublisher, async (req, res) =
             return res.sendStatus(404);
         }
 
-        return res.redirect(303, req.body?.fromCatalogue === "1" ? "/games" : "/games/my-games");
+        if (req.body?.fromCatalogue === "1") {
+            return res.redirect(303, "/games");
+        }
+        return res.redirect(303, "/games/my-games");
     } 
     catch (error) 
     {
@@ -486,7 +511,7 @@ app.post("/games/:id/edit", requireLogin, requirePublisher, async (req, res) => 
     }
 
     const { title, release, studio, tags } = req.body ?? {};
-    const gameTitle = typeof title === "string" ? title.trim() : "";
+    const gameTitle = trimFormField(title);
     const releaseDate = new Date(release);
     const studioId = Number(studio);
     const tagIds = [...new Set([tags ?? []].flat().map(Number))];
@@ -596,11 +621,14 @@ app.get("/games/:id", async (req, res) => {
             .where(eq(GameTagTable.game_id, gameId));
 
         game.release = formatReleaseDate(game.release);
-        const [savedGame] = res.locals.user?.isUser
-            ? await db.select({ id: UserGameTable.gameId }).from(UserGameTable)
-                .where(and(eq(UserGameTable.userId, req.session.user.id), eq(UserGameTable.gameId, gameId)))
-            : [];
-        return res.render("game/detailsGame", { game, tags, isSaved: Boolean(savedGame) });
+        let isSaved = false;
+        if (res.locals.user?.isUser) {
+            const [savedGame] = await db.select({ id: UserGameTable.gameId })
+                .from(UserGameTable)
+                .where(and(eq(UserGameTable.userId, req.session.user.id), eq(UserGameTable.gameId, gameId)));
+            isSaved = Boolean(savedGame);
+        }
+        return res.render("game/detailsGame", { game, tags, isSaved });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ error: "Failed to retrieve game details" });
@@ -776,7 +804,8 @@ app.post("/admin/genders/:id/delete", async (req, res) => {
         const [deleted] = await tx.delete(TagTable)
             .where(eq(TagTable.tag_id, id))
             .returning({ id: TagTable.tag_id });
-        return deleted ? "deleted" : "not-found";
+        if (!deleted) return "not-found";
+        return "deleted";
     });
 
     if (result === "linked") {
@@ -831,10 +860,12 @@ app.post("/admin/users/:id/role", async (req, res) => {
     }
 
     // Un changement vers un autre rôle retire le rattachement à l’éditeur.
-    const publisherId = role === "editeur" ? Number(req.body?.publisherId) : null;
-
-    if (publisherId !== null && !isValidId(publisherId)) {
-        return res.status(400).send("Choisis un éditeur.");
+    let publisherId = null;
+    if (role === "editeur") {
+        publisherId = Number(req.body?.publisherId);
+        if (!isValidId(publisherId)) {
+            return res.status(400).send("Choisis un éditeur.");
+        }
     }
 
     const result = await db.transaction(async (tx) => {
@@ -851,7 +882,8 @@ app.post("/admin/users/:id/role", async (req, res) => {
             .where(eq(UserTable.user_id, id))
             .returning({ id: UserTable.user_id });
 
-        return updated ? "updated" : "user-not-found";
+        if (!updated) return "user-not-found";
+        return "updated";
     });
 
     if (result === "publisher-not-found") {
@@ -863,11 +895,11 @@ app.post("/admin/users/:id/role", async (req, res) => {
 });
 
 function readOrganizationForm(body = {}) {
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const description = typeof body.description === "string" ? body.description.trim() : "";
-    const country = typeof body.country === "string" ? body.country.trim() : "";
-
-    return { name, description, country: country || null };
+    return {
+        name: trimFormField(body.name),
+        description: trimFormField(body.description),
+        country: trimFormField(body.country) || null,
+    };
 }
 
 app.get("/admin/publishers", async (req, res) => {
@@ -923,7 +955,10 @@ app.post("/admin/publishers/:id/edit", async (req, res) => {
         .returning({ id: PublisherTable.publisher_id });
 
     if (!updated) return res.sendStatus(404);
-    return res.redirect(303, fromCatalogue ? "/publishers" : "/admin/publishers");
+    if (fromCatalogue) {
+        return res.redirect(303, "/publishers");
+    }
+    return res.redirect(303, "/admin/publishers");
 });
 
 app.post("/admin/publishers/:id/delete", async (req, res) => {
@@ -948,7 +983,8 @@ app.post("/admin/publishers/:id/delete", async (req, res) => {
             .where(eq(PublisherTable.publisher_id, id))
             .returning({ id: PublisherTable.publisher_id });
 
-        return deleted ? "deleted" : "not-found";
+        if (!deleted) return "not-found";
+        return "deleted";
     });
 
     if (result === "linked") {
@@ -963,7 +999,10 @@ app.post("/admin/publishers/:id/delete", async (req, res) => {
     }
     if (result === "not-found") return res.sendStatus(404);
 
-    return res.redirect(303, req.body?.fromCatalogue === "1" ? "/publishers" : "/admin/publishers");
+    if (req.body?.fromCatalogue === "1") {
+        return res.redirect(303, "/publishers");
+    }
+    return res.redirect(303, "/admin/publishers");
 });
 
 app.get("/admin/studios/:id/edit", async (req, res) => {
@@ -1010,7 +1049,8 @@ app.post("/admin/studios/:id/delete", async (req, res) => {
         const [deleted] = await tx.delete(StudioTable)
             .where(eq(StudioTable.studio_id, id))
             .returning({ id: StudioTable.studio_id });
-        return deleted ? "deleted" : "not-found";
+        if (!deleted) return "not-found";
+        return "deleted";
     });
 
     if (result === "linked") {
@@ -1023,8 +1063,7 @@ app.post("/admin/studios/:id/delete", async (req, res) => {
     return res.redirect(303, "/studios");
 });
 
-// Démarrage du serveur
-
+// Les bases déjà installées reçoivent la table des listes avant le démarrage du serveur.
 db.run(sql`
     CREATE TABLE IF NOT EXISTS user_game (
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
